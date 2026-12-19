@@ -44,7 +44,9 @@ export function bathroom(p,m) {
   wall.rotation.y=-Math.PI/2
   box(wall,m.chrome,0,1.588,.054,.392,.536,.107,.012)
   plane(wall,surface(0xc1cdd0,{metalness:.65,roughness:.12,envMapIntensity:.77}),0,1.588,.109,.363,.505)
-  const mirror=new Reflector(new PlaneGeometry(.363,.505),{color:0xb3b7bc,multisample:0,clipBias:.001})
+  const mirror=new Reflector(new PlaneGeometry(.363,.505),{color:0xb3b7bc,multisample:0,clipBias:.001,textureWidth:1024,textureHeight:768})
+  mirror.name='espelho'
+  mirror.camera.layers.enable(2)
   mirror.position.set(0,1.588,.11)
   mirror.layers.set(1)
   wall.add(mirror)

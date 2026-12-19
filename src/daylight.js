@@ -47,11 +47,11 @@ function filterLighting(shader) {
 
 // Horários visuais, inspirados no VistaReal3D. A trajetória do sol é ilustrativa.
 const times=[
-  {at:7, sun:0xffdaab, power:3.1, sky:0xffeee0, fill:.92, diffuse:3.4, zenith:0x5487b0, horizon:0xffdda6, clouds:0xfff0e2, dir:[-1.4,.54,1], night:0},
-  {at:12, sun:0xffefd8, power:4.5, sky:0xd9eaff, fill:1.4, diffuse:4.7, zenith:0x276dbc, horizon:0xc4e7ff, clouds:0xffffff, dir:[-.16,1.26,1], night:0},
-  {at:16, sun:0xffead0, power:3.35, sky:0xe3efff, fill:1.1, diffuse:4.5, zenith:0x2f72c2, horizon:0xd8eaff, clouds:0xfff7e8, dir:[.76,.61,1], night:0},
-  {at:18, sun:0xffac68, power:2.82, sky:0xffdac1, fill:.72, diffuse:2.1, zenith:0x585f9a, horizon:0xff9f65, clouds:0xffbf8d, dir:[1.6,.29,.85], night:.12},
-  {at:19, sun:0xff8261, power:0, sky:0x818ccd, fill:.45, diffuse:.76, zenith:0x182857, horizon:0xda7c6c, clouds:0x9b6883, dir:[1.6,.02,.6], night:.61},
+  {at:7, sun:0xffd39a, power:3.25, sky:0xffe8d2, fill:.9, diffuse:3.4, zenith:0x4c7db0, horizon:0xffd39a, clouds:0xffe9d5, dir:[-1.4,.54,1], night:0},
+  {at:12, sun:0xfff0dc, power:4.8, sky:0xd2e7ff, fill:1.3, diffuse:4.7, zenith:0x1f62b6, horizon:0xa9d6fb, clouds:0xffffff, dir:[-.16,1.26,1], night:0},
+  {at:16, sun:0xffe9cc, power:3.55, sky:0xdeecff, fill:1.05, diffuse:4.5, zenith:0x2668b8, horizon:0xb4d7f7, clouds:0xfff5e6, dir:[.76,.61,1], night:0},
+  {at:18, sun:0xffa45c, power:2.9, sky:0xffd5b8, fill:.65, diffuse:2.1, zenith:0x4b5798, horizon:0xff975b, clouds:0xffb680, dir:[1.6,.29,.85], night:.12},
+  {at:19, sun:0xff7f5c, power:0, sky:0x7d89cc, fill:.42, diffuse:.76, zenith:0x162653, horizon:0xd97868, clouds:0x986782, dir:[1.6,.02,.6], night:.61},
   {at:20, sun:0xb2cfff, power:.34, sky:0x90adf5, fill:.24, diffuse:.25, zenith:0x081533, horizon:0x385789, clouds:0x3a4c78, dir:[.25,.83,1], night:1},
 ]
 export function daylight(scene, renderer, m, home, exterior) {
@@ -92,11 +92,11 @@ export function daylight(scene, renderer, m, home, exterior) {
   const entrance=new T.PointLight(0xffdcab,0,9,1.7)
   entrance.position.set(-.1,-.4,14.16)
   scene.add(entrance)
-  scene.fog=new T.FogExp2(0xdcebf5,.009)
+  scene.fog=new T.FogExp2(0xcfe1ee,.005)
   let reflection, reflectedTime
-  const bounce=fixtureBounce({room:{left:0,right:width,front:0,back:depth,height}},home.lamps)
+  const bounce=fixtureBounce({room:{left:0,right:width,front:0,back:depth,height}},home.lamps.map(f=>f.lamp))
   scene.userData.belowFloor=exterior.lower
-  function update(hour, light, outside) {
+  function update(hour, light, outside, overrides) {
     const i=times.findIndex(t=>t.at>=hour)
     const a=times[Math.max(0,i-1)], b=times[i]
     const f=(hour-a.at)/(b.at-a.at||1)
@@ -125,11 +125,17 @@ export function daylight(scene, renderer, m, home, exterior) {
     doorway.intensity=value('diffuse')*.18
     m.hallGlass.color.copy(color('sky')).multiplyScalar(value('diffuse')*1.5)
     m.hallGlass.opacity=.74-night*.61
-    for (const l of home.lamps) l.intensity=on?4.65:0
+    let pattern=0
+    for (const {lamp,bulb,rocker,room} of home.lamps) {
+      const lit=overrides[room]??on
+      lamp.intensity=lit?4.65:0
+      bulb.material.color.set(lit?0xffdfb5:0xefede4).multiplyScalar(lit?5:.75-.66*night)
+      rocker.rotation.x=lit?-.18:.18
+      pattern=pattern*2+Number(lit)
+    }
     for (const [i,l] of exterior.lamps.entries()) l.intensity=(i<3?.38:.52)+night*(i<3?4.14:2.66)
-    bounce.update(on)
+    bounce.update(pattern)
     m.hallBulb.color.set(0xfff2db).multiplyScalar(.68+night*5)
-    m.bulb.color.set(on?0xffdfb5:0xefede4).multiplyScalar(on?5:.75-.66*night)
     m.lamp.color.set(0xffd9ac).multiplyScalar(.75+night*4)
     exterior.beam.opacity=night*.72
     entrance.intensity=night*8
@@ -163,7 +169,7 @@ export function daylight(scene, renderer, m, home, exterior) {
     }
     // Exposição para o interior: o céu visto pela janela é mais luminoso
     // que as paredes. Preserve essa diferença no reflexo antes do tone mapping.
-    u.exposure.value=outside?1:1+.82*value('diffuse')
+    u.exposure.value=outside?1:1+.13*value('diffuse')
     m.outsideGlass.uniforms.darkness.value=m.entryGlass.uniforms.darkness.value=night
     renderer.shadowMap.needsUpdate=true
   }

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { box, canvasMap, cylinder, group, mesh, plane, surface } from '../materials.js'
 import { counter, sink } from '../plan.js'
-import { cushion, disk, feet, oval, ring, shade, tube } from './parts.js'
+import { cushion, disk, feet, oval, reflection, ring, shade, sheet, tube } from './parts.js'
 
 function rim(p,mat,x,y,z,r,t=.002) {
   ring(p,mat,x,y,z,r,t).rotation.x=Math.PI/2
@@ -22,44 +22,100 @@ function jar(p,m,x,y,z,body,h=.128,r=.036,lid=m.black) {
   cylinder(p,m.enamel,x,y+h*.5,z,r+.0007,h*.27)
 }
 export function fridge(p,m,{w,d}) {
-  feet(p,m.black,w-.099,d-.164,.065)
+  feet(p,m.black,w-.16,d-.273,.065)
+  box(p,m.graphite,0,.043,-.035,w-.099,.045,d-.16,.014)
   shade(p,m,0,0,1.06,.99)
-  box(p,m.enamel,0,.908,-.056,w,1.706,d-.112,.026)
-  box(p,m.iron,0,.911,.236,w-.024,1.665,.016,.006)
-  box(p,m.iron,0,1.209,.282,w-.038,.016,.039)
-  for(const [y,h] of [[.628,1.143],[1.499,.56]]) {
-    box(p,m.enamel,0,y,.271,w-.006,h,.065,.019)
-    const a=y<1?.41:1.237, b=y<1?1.177:1.747
-    tube(p,m.rubber,.019,[-.304,a,.299],[-.294,a+.049,.329],[-.294,b-.049,.329],[-.304,b,.299])
-    tube(p,m.steel,.009,[-.296,a,.301],[-.289,a+.047,.346],[-.289,b-.047,.346],[-.296,b,.301])
+  box(p,m.enamel,0,.908,-.31,w,1.706,.08,.018)
+  for(const s of [-1,1]) box(p,m.enamel,s*(w/2-.023),.908,-.037,.046,1.706,.55,.01)
+  for(const y of [.086,1.21,1.73]) box(p,m.enamel,0,y,-.037,w-.068,.062,.55,.008)
+  const liner=surface(0xd6e4eb,{emissive:0xcde9ff,emissiveIntensity:.65})
+  box(p,liner,0,.91,-.262,w-.09,1.61,.021)
+  const led=new T.MeshBasicMaterial({color:0xe0f7ff})
+  led.color.multiplyScalar(3)
+  for(const y of [1.166,1.69]) box(p,led,0,y,.094,.32,.022,.038,.006)
+  for(const y of [.36,.63,.89,1.45]) {
+    box(p,liner,0,y,-.063,w-.095,.012,.37)
+    box(p,m.alu,0,y,.127,w-.095,.023,.014,.004)
   }
-  box(p,m.alu,0,1.348,.305,.113,.245,.013,.006)
-  for(let i=0;i<4;i++)box(p,m.steel,0,1.382-.014*i,.312,.033,.003,.002)
-  ring(p,m.steel,0,1.309,.313,.008,.001)
-  label(p,'Panasonic',0,1.615,.304,.117,.028)
+  box(p,liner,0,.207,-.049,w-.112,.164,.392,.014)
+  box(p,m.alu,0,.282,.151,.25,.014,.012,.005)
+  for(let i=0;i<5;i++) {
+    const x=(i-2)*.102
+    oval(p,i%2?m.red:m.green,x,.322,.071,.091,.087,.091)
+    jar(p,m,x,.368,.028,[m.gold,m.leather,m.red,m.honey,m.green][i],.128+.03*(i%3),.043)
+  }
+  for(let i=0;i<3;i++) {
+    const x=-.21+i*.095
+    const bottle=group(p,x,0,.033)
+    bottle.name=`suco-${i}`
+    cylinder(bottle,i===1?m.green:m.gold,0,.991,0,.039,.188)
+    cylinder(bottle,m.enamel,0,1.101,0,.019,.032,.039)
+    cylinder(bottle,m.blue,0,1.125,0,.022,.017)
+    cylinder(bottle,m.enamel,0,.99,0,.04,.061)
+    box(p,liner,.127,.678+i*.072,.002,.224,.062,.191,.013)
+    box(p,m.blue,.127,.71+i*.072,.002,.232,.013,.201,.005)
+    box(p,i===1?m.blue:m.enamel,(i-1)*.182,1.327,.015,.161,.157,.19,.014)
+    box(p,i===1?m.enamel:m.red,(i-1)*.182,1.327,.111,.13,.042,.005)
+  }
+  const hinge=group(p,w/2-.013,0,.269)
+  hinge.name='dobradiça-geladeira'
+  const door=group(hinge,-hinge.position.x,0,-hinge.position.z)
+  for(const [y,h] of [[.628,1.143],[1.499,.56]]) {
+    box(door,m.rubber,0,y,.239,w-.034,h-.016,.009,.004)
+    box(door,m.enamel,0,y,.267,w-.006,h,.051,.017)
+    sheet(door,m.enamel,36,18,(u,v)=>{
+      const a=2*u-1,b=2*v-1
+      return [a*(w/2-.012),y+b*(h/2-.009),.292+.015*(1-a*a)*(1-b**16)]
+    })
+    const a=y<1?.41:1.237, b=y<1?1.177:1.747
+    tube(door,m.rubber,.019,[-.304,a,.299],[-.294,a+.049,.329],[-.294,b-.049,.329],[-.304,b,.299])
+    tube(door,m.steel,.009,[-.296,a,.301],[-.289,a+.047,.346],[-.289,b-.047,.346],[-.296,b,.301])
+  }
+  box(door,m.steel,0,1.209,.271,w-.027,.012,.054,.005)
+  for(const y of [.22,.68,1.27]) {
+    box(door,m.enamel,0,y,.194,.51,.018,.087,.005)
+    box(door,liner,0,y+.044,.154,.51,.082,.012,.005)
+    for(let i=-2;i<=2;i++) jar(door,m,.089*i,y+.01,.196,i%2?m.green:m.gold,.143)
+  }
+  box(door,m.alu,0,1.348,.31,.113,.245,.013,.006)
+  box(door,m.enamel,0,1.349,.317,.106,.234,.003,.001)
+  for(let i=0;i<4;i++)box(door,m.steel,0,1.382-.014*i,.319,.033,.003,.002)
+  ring(door,m.steel,0,1.309,.32,.008,.001)
+  label(door,'Panasonic',0,1.615,.308,.117,.028)
   for(const [x,y,h,mat] of [[-.138,1.379,.047,m.green],[.149,1.539,.099,m.leather],[.206,1.453,.077,m.honey]]) {
-    box(p,m.enamel,x,y,.307,.047,h,.005)
-    box(p,mat,x,y+h*.179,.311,.045,h*.54,.003)
-    disk(p,m.steel,x,y+h*.34,.314,.008,.005)
+    const magnet=group(door,x,y,.31-.015*(x/.328)**2)
+    magnet.rotation.set(0,.28*x,-.38*x)
+    box(magnet,m.enamel,0,0,0,.049,h,.007,.003)
+    box(magnet,mat,0,h*.155,.004,.044,h*.56,.003)
+    disk(magnet,m.hat,0,h*.155,.006,.009,.003)
+    for(const s of [-1,1])oval(magnet,m.green,.011*s,h*.1,.008,.014,.008,.005).rotation.z=.42*s
+    if(h>.05)for(let j=0;j<3;j++)box(magnet,m.steel,0,-h*.23-j*.005,.004,.033,.001,.001)
   }
 }
 function airFryer(p,m) {
   const g=group(p,-.363,0,-.061)
-  box(g,m.ink,0,.182,-.017,.304,.356,.326,.088)
-  box(g,m.black,0,.127,.04,.297,.216,.238,.057)
-  box(g,m.ink,0,.154,.176,.041,.136,.047,.016)
-  box(g,m.alu,0,.216,.176,.049,.024,.046,.01)
-  for(const [y,z] of [[.245,.15],[.318,.121]]) {
+  shade(g,m,0,0,.46,.436)
+  const black=surface(0x101014,{roughness:.17,metalness:.22,envMapIntensity:1.3})
+  const profile=[[0,.009],[.108,.009],[.121,.012],[.131,.024],[.149,.133],[.15,.146],
+    [.146,.15],[.152,.154],[.151,.211],[.144,.257],[.129,.306],[.105,.341],[.084,.354],[0,.361]]
+  mesh(g,new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),64),black,0,0,-.012).scale.z=1.12
+  rim(g,m.black,0,.348,-.012,.095,.002)
+  box(g,m.ink,0,.137,.169,.041,.045,.089,.012)
+  box(g,m.ink,0,.092,.207,.046,.134,.042,.019)
+  box(g,m.alu,0,.148,.208,.043,.018,.04,.008)
+  box(g,m.iron,0,.092,.228,.016,.097,.004,.002)
+  for(const [y,z] of [[.237,.155],[.315,.126]]) {
     const dial=group(g,0,y,z)
     dial.rotation.x=y>.30?-.66:-.18
     disk(dial,m.chrome,0,0,0,.034,.026)
     disk(dial,m.black,0,0,.014,.029,.01)
     box(dial,m.enamel,0,.019,.02,.003,.015,.002)
-    for(let i=-4;i<=4;i++)disk(dial,m.alu,.042*Math.sin(i*.54),.042*Math.cos(i*.54),.001,.002,.003)
+    for(let i=-10;i<=10;i++)box(dial,m.alu,.04*Math.sin(i*.23),.04*Math.cos(i*.23),.001,.001,i%5?.003:.006,.002).rotation.z=-i*.23
   }
 }
 function juicer(p,m) {
   const g=group(p,-.047,0,-.029)
+  shade(g,m,0,0,.34,.33)
   cylinder(g,m.black,0,.024,0,.105,.048)
   cylinder(g,m.steel,0,.111,0,.096,.135,.104)
   cylinder(g,m.ink,0,.186,0,.11,.029)
@@ -80,19 +136,26 @@ function juicer(p,m) {
   box(g,m.black,0,.152,.111,.042,.02,.058,.004)
   for(let i=0;i<3;i++)box(g,m.rubber,0,.091+i*.012,.102,.07,.004,.004)
   cylinder(g,m.ink,0,.011,.218,.069,.022)
+  box(g,m.black,0,.012,.135,.076,.022,.129,.009)
   rim(g,m.black,0,.027,.218,.033,.01)
+  box(g,m.enamel,.048,.113,.091,.032,.048,.003).rotation.y=.5
+  box(g,m.red,.05,.127,.093,.029,.006,.003).rotation.y=.5
+  rim(g,m.chrome,0,.173,0,.097)
 }
 function kettle(p,m) {
   const g=group(p,.61,0,-.119)
+  shade(g,m,0,0,.264,.286)
   cylinder(g,m.black,0,.018,0,.091,.036)
   cylinder(g,m.steel,0,.133,0,.067,.216,.088)
   cylinder(g,m.ink,0,.246,0,.069,.017)
   cylinder(g,m.ink,0,.26,0,.027,.023)
   tube(g,m.black,.013,[.064,.223,0],[.113,.208,0],[.12,.134,0],[.08,.06,0])
   cylinder(g,m.steel,-.071,.205,0,.028,.073,.02).rotation.z=.63
+  for(let i=-2;i<=2;i++)for(let j=0;j<2;j++)
+    disk(g,m.iron,.011*i,.201+j*.013,.071-i*i*.0008,.003,.003)
 }
 function hanging(p,m) {
-  const g=group(p,-.426,.616,-.311)
+  const g=group(p,-.426,.721,-.311)
   box(g,m.iron,0,.147,0,.543,.119,.054,.008)
   for(let i=-4;i<=4;i++)disk(g,m.chrome,i*.053,.151,.028,.004,.005)
   for(const [i,x] of [-.11,.008,.153].entries()) {
@@ -106,14 +169,57 @@ function hanging(p,m) {
       for(let j=0;j<12;j++)for(const s of [-1,1])disk(g,m.iron,x+.009*s,-.051-j*.011,.053,.003,.002)
     } else ring(g,m.red,x,-.066,.041,.022,.005)
   }
-  for(const y of [-.317,-.263])box(g,m.iron,-.045,y,.067,.414,.009,.117)
+  box(g,m.iron,-.045,-.317,.067,.414,.009,.117)
+  for(const y of [-.295,-.257]) {
+    box(g,m.iron,-.045,y,.125,.414,.004,.004)
+    for(const x of [-.25,.16])box(g,m.iron,x,y,.067,.004,.004,.117)
+  }
+  for(const x of [-.25,-.114,.023,.16])box(g,m.iron,x,-.285,.125,.004,.064,.004)
   for(let i=0;i<5;i++)jar(g,m,-.204+i*.076,-.312,.074,[m.green,m.honey,m.leather,m.gold,m.walnut][i])
+}
+function cutter(p,m) {
+  const g=group(p,.392,0,-.086)
+  shade(g,m,0,0,.24,.399)
+  const plastic=surface(0xacbfba,{roughness:.1,metalness:.21,transparent:true,opacity:.31,depthWrite:false})
+  const edge=surface(0xbac3c6,{roughness:.15,metalness:.32,transparent:true,opacity:.68})
+  const lid=surface(0x434751,{roughness:.32})
+  box(g,plastic,0,.045,0,.151,.084,.278,.009)
+  for(const s of [-1,1]) {
+    for(const t of [-1,1])box(g,edge,.073*s,.046,t*.135,.005,.082,.006,.002)
+    for(const y of [.006,.083]) {
+      box(g,edge,.073*s,y,0,.005,.008,.272,.002)
+      box(g,edge,0,y,.135*s,.149,.008,.006,.003)
+    }
+    box(g,lid,s*.071,.097,0,.018,.024,.293,.006)
+  }
+  box(g,lid,0,.097,.137,.157,.024,.02,.006)
+  box(g,lid,0,.102,-.045,.147,.026,.212,.009)
+  cylinder(g,m.iron,0,.12,-.137,.013,.166).rotation.z=Math.PI/2
+  box(g,lid,0,.132,-.035,.158,.037,.216,.012)
+  box(g,surface(0xbbd539),0,.151,-.024,.124,.004,.061,.002)
+  for(let j=-3;j<=3;j++)for(let k=-1;k<=1;k++)box(g,m.black,j*.016,.154,-.024+k*.015,.007,.002,.006)
+}
+function fruit(p,m,x,z,color,stretch) {
+  const peel=canvasMap((c,n)=>{
+    c.fillStyle='#ccc';c.fillRect(0,0,n,n)
+    let seed=3004
+    const sample=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+    for(let i=1;i<11000;i++) {
+      c.fillStyle=i%3?'#fff':'#999'
+      c.fillRect(sample()*n,sample()*n,1.6,1.6)
+    }
+  })
+  const skin=surface(color,{map:peel,bumpMap:peel,bumpScale:.0004,roughness:.54})
+  shade(p,m,x,z,.117,.119)
+  oval(p,skin,x,.039,z,.076,.077,.078*stretch).rotation.y=.57
+  cylinder(p,m.walnut,x,.077,z,.004,.007)
+  oval(p,m.green,x+.006,.078,z,.016,.004,.009).rotation.z=.28
 }
 export function table(p,m,{w,d}) {
   shade(p,m,0,0,w*1.31,.866)
   for(const s of [-1,1])for(const t of [-1,1])box(p,m.honey,s*(w/2-.043),.394,t*(d/2-.045),.048,.788,.048,.004)
-  box(p,m.honey,0,.765,0,w-.054,.07,d-.046)
-  box(p,m.honey,0,.808,0,w,.034,d,.008)
+  box(p,m.cross,0,.765,0,w-.054,.07,d-.046,.003)
+  box(p,m.pine,0,.808,0,w,.034,d,.008)
   const top=group(p,0,.825,0)
   airFryer(top,m)
   juicer(top,m)
@@ -130,20 +236,28 @@ export function table(p,m,{w,d}) {
   jar(top,m,-.593,0,.136,m.gold,.127,.064,m.enamel)
   // Base do liquidificador, cortador de legumes e tábua.
   cylinder(top,m.ink,.185,.074,-.077,.068,.148,.113)
+  shade(top,m,.185,-.077,.313,.323)
+  rim(top,m.black,.185,.013,-.077,.109,.006)
   cylinder(top,m.alu,.185,.156,-.077,.026,.019)
+  for(let i=0;i<6;i++) {
+    const cog=group(top,.185,.168,-.077)
+    cog.rotation.y=i*Math.PI/3
+    box(cog,m.alu,0,0,.017,.007,.011,.016,.002)
+  }
   disk(top,m.rubber,.185,.076,.016,.033,.022)
-  box(top,m.glass,.392,.048,-.086,.153,.096,.284,.01)
-  box(top,m.rubber,.392,.116,-.086,.163,.05,.307,.014)
-  box(top,m.green,.392,.142,-.078,.12,.006,.101)
-  for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++)box(top,m.black,.392+j*.02,.147,-.078+k*.017,.009,.003,.007)
+  ring(top,m.steel,.185,.076,.028,.028,.002)
+  cutter(top,m)
   box(top,m.alu,.519,.007,.166,.373,.014,.204,.006)
-  for(const [x,mat] of [[.178,m.green],[.263,m.gold]])oval(top,mat,x,.04,.172,.079,.08,.075)
+  box(top,m.iron,.657,.014,.166,.018,.002,.087,.001)
+  fruit(top,m,.155,.127,0xa6bf32,1.19)
+  fruit(top,m,.248,.19,0xfbac31,1.04)
   box(top,m.enamel,.091,.446,-.307,.079,.118,.013)
   tube(top,m.ink,.004,[.09,.444,-.291],[.086,.386,-.209],[.009,.098,-.237],[-.037,.034,-.148])
 }
 function pan(p,m,y,covered) {
   const profile=[[0,0],[.095,0],[.111,.007],[.13,.052],[.125,.052],[.106,.011],[.095,.007],[0,.007]]
-  mesh(p,new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),48),covered?m.black:m.steel,0,y,0)
+  mesh(p,new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),48),m.black,0,y,0)
+  if(!covered)mesh(p,new T.LatheGeometry(profile.slice(4).map(([r,h])=>new T.Vector2(r,h+.0008)),48),m.steel,0,y,0)
   rim(p,m.chrome,0,y+.052,0,.128)
   box(p,covered?m.honey:m.ink,0,y+.05,.199,.041,.028,.17,.012).rotation.x=-.13
   if(covered) {
@@ -190,7 +304,7 @@ function burner(p,m,r) {
   for(let i=0;i<4;i++) {
     const side=group(p)
     side.rotation.y=i*Math.PI/2
-    tube(side,m.ink,.0034,[-.08,.005,.108],[.062,.005,.108],[.098,.005,.103],[.108,.005,.08])
+    tube(side,m.ink,.0034,[-.08,.005,.108],[.078,.005,.108],[.098,.005,.103],[.106,.005,.094],[.108,.005,.08])
     tube(side,m.ink,.0034,[-.019,.005,.108],[-.019,.045,.108],[-.016,.052,.095],
       [0,.052,.054],[.016,.052,.095],[.019,.045,.108],[.019,.005,.108])
   }
@@ -209,6 +323,7 @@ function oven(p,m,w) {
   }
   const glass=surface(0x171b20,{roughness:.1,metalness:.4,transparent:true,opacity:.77})
   plane(p,glass,0,.461,.281,w-.043,.434)
+  reflection(p,4,.461,.282,w-.043,.434,.085)
   // Puxador arqueado de ponta a ponta, com a marca na extremidade esquerda.
   const length=w-.046
   const handle=mesh(p,new T.BoxGeometry(length,.05,.012,36,1,1),m.alu,0,.672,.285)

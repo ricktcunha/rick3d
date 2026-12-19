@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { box, canvasMap, cylinder, group, mesh, plane, surface } from '../materials.js'
-import { cushion, disk, feet, oval, print, ring, shade, tube } from './parts.js'
+import { cushion, disk, feet, oval, pillow, print, reflection, shade, sheet, tube } from './parts.js'
 import { entertainment } from './gaming.js'
 
 export function rug(p,m,{w,d}) {
@@ -14,12 +14,30 @@ export function rug(p,m,{w,d}) {
   geo.computeVertexNormals()
   mesh(p,geo,m.pile,0,.015,0).rotation.x=-Math.PI/2
   box(p,m.pile,0,.007,0,w-.009,.014,d-.009,.006)
+  const tips=[]
+  for(let i=0;i<3600;i++) {
+    const side=i%2?1:-1,t=Math.sin(23*i)*.014
+    const x=i%4<2?side*w/2:w*((i*1.618)%1-.5)
+    const z=i%4<2?d*((i*1.618)%1-.5):side*d/2
+    tips.push(x-.005,.005,z-.005,x+t,.02+t*.38,z+.01*Math.sin(i),x+.005,.006,z+.005)
+  }
+  const hem=new T.BufferGeometry()
+  hem.setAttribute('position',new T.Float32BufferAttribute(tips,3))
+  hem.computeVertexNormals()
+  mesh(p,hem,surface(0x998877,{roughness:1,side:T.DoubleSide})).castShadow=false
 }
 
 function tray(p,m) {
   const g=group(p,.32,.704,.247)
   g.rotation.y=-.1
-  box(g,m.honey,0,0,0,.6,.019,.397,.009)
+  const outline=new T.Shape()
+  outline.moveTo(-.266,-.198)
+  outline.lineTo(.266,-.198).quadraticCurveTo(.3,-.198,.3,-.164)
+  outline.lineTo(.3,.164).quadraticCurveTo(.3,.198,.266,.198)
+  outline.lineTo(-.266,.198).quadraticCurveTo(-.3,.198,-.3,.164)
+  outline.lineTo(-.3,-.164).quadraticCurveTo(-.3,-.198,-.266,-.198)
+  const top=new T.ExtrudeGeometry(outline,{depth:.013,bevelThickness:.003,bevelSize:.003,bevelSegments:3})
+  mesh(g,top,m.honey,0,-.006,0).rotation.x=-Math.PI/2
   box(g,m.ink,.029,.01,-.142,.282,.005,.023,.002)
   cylinder(g,m.black,-.219,.011,-.118,.044,.004)
   for(const s of [-1,1]) {
@@ -29,26 +47,43 @@ function tray(p,m) {
     for(const a of [-1,1])box(g,m.rubber,x,-.232,a*.126,.026,.039,.074,.012)
   }
 }
+function slipcover(p,m,w) {
+  // Perfis do assento e do braço percorridos da barra dianteira até atrás do encosto.
+  const curve=pts=>new T.CatmullRomCurve3(pts.map(([y,z])=>new T.Vector3(0,y,z)))
+  const seat=curve([[.052,.546],[.26,.544],[.412,.532],[.463,.465],[.461,.238],[.45,.008],
+    [.469,-.022],[.622,-.049],[.906,-.127],[1.005,-.21],[1.014,-.361],[.935,-.507],[.62,-.53],[.068,-.529]])
+  const arm=curve([[.046,.502],[.312,.487],[.582,.474],[.66,.438],[.689,.276],[.695,.116],
+    [.698,.042],[.696,-.041],[.714,-.166],[.72,-.255],[.708,-.408],[.672,-.489],[.521,-.525],[.05,-.522]])
+  const smooth=T.MathUtils.smoothstep
+  function cloth(u,v) {
+    const x=(u-.5)*w,a=Math.abs(x)
+    const s=seat.getPoint(v).lerp(arm.getPoint(v),smooth(a,.745,.824))
+    const crease=.004*Math.sin(36*x+11*v+1.8*Math.sin(9*x+6*v))+.002*Math.sin(75*x-17*v)
+    const gather=Math.exp(-((a-.736)**2)/.013)+.6*Math.exp(-x*x/.009)
+    const ripple=.004*Math.sin(15*x+8*v)+crease*(.19+gather)
+    const drop=.045*smooth(a,.907,.95)
+    const join=Math.exp(-x*x/.0018)
+    return [x,s.y-drop+ripple-.025*join*smooth(v,.18,.6)-.012*Math.cos(8*x)*Math.sin(6*v),
+      s.z+ripple+crease*(1-smooth(v,0,.16))-.027*join*(1-smooth(v,.16,.32))-.036*join*smooth(v,.39,.62),u*3,v*4]
+  }
+  sheet(p,m.dark,176,105,cloth)
+  for(const side of [0,1])sheet(p,m.dark,76,32,(u,v)=>{
+    const [x,y,z]=cloth(side,u)
+    return [x+(2*side-1)*.011*Math.sin(v*Math.PI)*Math.sin(37*z+3*v),y*(1-v)+v*(.044+.009*Math.sin(z*34)),z]
+  })
+  for(const t of [0,.219,.692])tube(p,m.cloth,.0025,...Array.from({length:76},(_,i)=>cloth(i/75,t).slice(0,3)))
+}
 export function sofa(p,m,{w,d}) {
   feet(p,m.black,w-.21,d-.19,.081)
   shade(p,m,0,0,2.65,1.58)
-  box(p,m.dark,0,.188,0,w-.045,.266,d-.04,.065)
-  box(p,m.cloth,0,.574,-.397,w-.068,.709,.272,.08).rotation.x=-.1
-  for(const s of [-1,1]) {
-    const x=s*.388
-    box(p,m.cloth,x,.352,.125,.768,.212,.839,.071)
-    box(p,m.dark,x,.29,.475,.764,.404,.144,.049)
-    cushion(p,m.cloth,x,.743,-.213,.79,.59,.285,.34).rotation.x=-.25
-    const arm=group(p,s*.858,0,0)
-    box(arm,m.dark,0,.364,-.045,.184,.625,.97,.066)
-    box(arm,m.cloth,0,.65,-.019,.188,.115,.928,.047)
-    tube(p,m.dark,.003,[x-.343,.446,.511],[x-.29,.455,.523],[x+.29,.455,.523],[x+.343,.446,.511])
-  }
-  box(p,m.walnut,-.857,.711,.1,.177,.021,.34,.009)
-  for(const a of [0,.15]) cylinder(p,m.black,-.857,.722,a,.049,.004)
-  for(const [x,y,z,rz] of [[.51,.692,.015,-.24],[.661,.696,.095,-.41]]) {
-    const pillow=cushion(p,m.cream,x,y,z,.477,.47,.174,.56)
-    pillow.rotation.set(-.26,-.72,rz)
+  box(p,m.dark,0,.196,0,w-.105,.27,d-.18,.063)
+  slipcover(p,m,w)
+  box(p,m.walnut,-.864,.694,.1,.157,.023,.34,.009)
+  for(const a of [0,.15]) cylinder(p,m.black,-.864,.707,a,.049,.004)
+  for(const [x,y,z,rz] of [[-.415,.696,.007,.126],[-.572,.694,.081,.265]]) {
+    const pad=pillow(p,m.cream,m.cream,.476,.443,.146,true)
+    pad.position.set(x,y,z)
+    pad.rotation.set(-.28,.65,rz)
   }
   cushion(p,m.slate,.846,.727,.077,.225,.048,.365,.28)
   cushion(p,m.slate,.945,.573,.077,.047,.328,.363,.27)
@@ -88,7 +123,9 @@ function rackDecor(p,m) {
   box(p,m.led,.216,.371,.093,.017,.004,.002)
   for(let i=0;i<4;i++) box(p,i%2?m.blue:m.slate,.128,.17+.015*i,.015,.191,.014,.183,.003)
   for(let i=0;i<7;i++) box(p,[m.red,m.cream,m.black,m.ash][i%4],.391+.024*i,.315,-.027,.021,.306,.251)
-  plane(p,m.album,.665,.302,.111,.272,.279).rotation.x=-.14
+  plane(p,m.album,.665,.302,.063,.272,.279).rotation.x=-.14
+  for(const [x,y,z,w,d] of [[.105,.333,-.02,.49,.29],[.589,.162,0,.45,.26],[-.51,.542,.09,.52,.17],[.42,.542,.04,.57,.25]])
+    shade(p,m,x,z,w,d,y)
   tube(p,m.rubber,.004,[.28,.54,-.167],[.277,.305,-.135],[.215,.285,-.127],[.195,.33,-.113])
 }
 export function rack(p,m,{w,d}) {
@@ -96,8 +133,8 @@ export function rack(p,m,{w,d}) {
   shade(p,m,0,0,2.35,.75)
   for(const y of [.15,.53]) box(p,m.walnut,0,y,0,w,.021,d,.003)
   for(const x of [-.82,-.179,.352,.82]) box(p,m.walnut,x,.341,0,.018,.36,d-.012)
-  box(p,m.walnut,0,.34,-.169,w-.022,.366,.014)
-  box(p,m.walnut,.084,.323,-.009,.519,.018,.328)
+  box(p,m.black,0,.34,-.169,w-.022,.366,.014)
+  box(p,m.walnut,.084,.323,-.024,.519,.018,.304,.003)
   box(p,m.black,-.503,.34,.173,.628,.359,.017,.004)
   const badge=new T.MeshBasicMaterial({map:canvasMap((c,n)=>{
     c.fillStyle='#131418'
@@ -115,6 +152,10 @@ export function rack(p,m,{w,d}) {
   box(tv,m.black,0,0,0,.974,.564,.046,.009)
   box(tv,m.ink,0,0,-.036,.688,.386,.064,.02)
   plane(tv,surface(0x060810,{roughness:.115,metalness:.55,envMapIntensity:.42}),0,.004,.0236,.951,.537)
+  reflection(tv,3,.004,.0245,.951,.537,.045)
+  const picture=plane(tv,m.display,0,.004,.024,.951,.537)
+  picture.name='tv-ligada'
+  picture.visible=false
   box(tv,m.led,0,-.278,.024,.022,.002,.002)
   print(p,m.covers,-.152,1.667,-.201,.733,.427,3)
   rackDecor(p,m)

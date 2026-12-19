@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Building2, DoorOpen, Scan, Camera, ChevronLeft, ChevronRight, CircleHelp,
   Maximize, Minimize, SlidersHorizontal, Sun, Moon, Sunset, Lightbulb, LightbulbOff,
-  X, ArrowUpRight, Move3d, Footprints, MousePointer2, MoveHorizontal, Play, Pause, Ruler, RotateCcw, Sofa, List } from 'lucide-react'
+  X, ArrowUpRight, Move3d, Footprints, MousePointer2, MoveHorizontal, Play, Pause, Ruler, RotateCcw, Sofa, List,
+  Gamepad2, House, LogOut, ArrowDownToLine, ArrowUpFromLine, Hand } from 'lucide-react'
 import '@fontsource-variable/inter'
 import { rooms } from './plan.js'
 import { closeups, inventory } from './furniture/layout.js'
@@ -12,6 +13,7 @@ import { savedQuality, profiles } from './visualizacao/quality.js'
 import { Plan } from './Plan.jsx'
 import { createViewer, views } from './viewer.js'
 import './style.css'
+import { MacBook } from './MacBook.jsx'
 
 const modes=[['outside','Prédio',Building2],['street','Rua',Footprints],['inside','Apartamento',DoorOpen],['plan','Planta',Scan]]
 const tips={
@@ -44,20 +46,19 @@ function Joystick({viewer}) {
   </div>
 }
 
-function Lighting({viewer,inside}) {
-  const [hour,setHour]=useState(15)
-  const [override,setOverride]=useState(null)
-  const isOn=override??(hour>=18.5)
+function clock(hour) {
+  return `${String(Math.floor(hour)).padStart(2,'0')}:${String(hour%1*60).padStart(2,'0')}`
+}
+function Lighting({viewer,inside,isOn,hour,setHour}) {
   const SunIcon=hour>=19?Moon:hour>=17||hour<9?Sunset:Sun
   function update(h,l) {
     setHour(h)
-    setOverride(l)
     viewer.current.setLight(h,l)
   }
   return <div className="day glass">
     <div className="clock">
       <SunIcon size={19}/>
-      <output>{String(Math.floor(hour)).padStart(2,'0')}:{String(hour%1*60).padStart(2,'0')}</output>
+      <output>{clock(hour)}</output>
       {inside && <IconButton icon={isOn?Lightbulb:LightbulbOff} label={isOn?'Apagar luzes':'Acender luzes'} aria-pressed={isOn} onClick={()=>update(hour,!isOn)}/>}
     </div>
     <div className="track">
@@ -67,6 +68,45 @@ function Lighting({viewer,inside}) {
       <IconButton label="Noite" icon={Moon} onClick={()=>update(20,null)}/>
     </div>
   </div>
+}
+
+function PlayHUD({viewer,game,room,hour}) {
+  const {label,crouched,seated,locked,lit}=game
+  const posture=seated?'Levantar':crouched?'Ficar em pé':'Agachar'
+  const PostureIcon=seated || crouched?ArrowUpFromLine:ArrowDownToLine
+  const Lamp=lit?Lightbulb:LightbulbOff
+  return <>
+    <MacBook viewer={viewer} game={game} time={clock(hour)}/>
+    {!game.notebook && <div className="play-hud">
+    <div className="play-room hud-panel"><House size={18}/><strong>{room.name}</strong><span>{clock(hour)}</span></div>
+    <button className="play-exit hud-panel" onClick={()=>viewer.current.endPlay()}>
+      <LogOut size={17}/>Sair<kbd>Esc</kbd>
+    </button>
+    {!game.hideAim && <div className={`reticle${label?' focused':''}`}/>}
+    {game.notice && <span className="play-notice hud-panel" role="status">{game.notice}</span>}
+    {(label || game.extra) && <div className={game.atDesk?'actions desk-action':'actions'}>
+      {label && <button className="play-action hud-panel" onClick={()=>viewer.current.interact()}>
+        <Hand size={18}/><kbd>E</kbd>{label}
+      </button>}
+      {game.extra && <button className="play-action hud-panel" onClick={()=>viewer.current.secondary()}>
+        <kbd>Q</kbd>{game.extra}
+      </button>}
+    </div>}
+    <div className="play-controls hud-panel">
+      <span><kbd>WASD</kbd> Andar</span>
+      <span><MousePointer2 size={15}/>{locked?'Olhar':'Arraste para olhar'}</span>
+      {!seated && !crouched && <span><kbd>Shift</kbd> Correr</span>}
+      {!label && <span><kbd>E</kbd> Interagir</span>}
+      <button aria-label={posture} onClick={()=>viewer.current.toggleCrouch()}>
+        <PostureIcon size={18}/><kbd>{seated?'Espaço':'C'}</kbd>{posture}
+      </button>
+      <button aria-label={lit?'Apagar luz':'Acender luz'} aria-pressed={lit} onClick={()=>viewer.current.toggleLight()}>
+        <Lamp size={18}/><kbd>L</kbd>Luz
+      </button>
+    </div>
+    <span className="touch-hint">Arraste para olhar · Toque nos objetos</span>
+    </div>}
+  </>
 }
 
 function Measure({value,close}) {
@@ -126,6 +166,9 @@ function App() {
   const [full,setFull]=useState(false)
   const [furnished,setFurnished]=useState(savedFurnishing)
   const [adjusted,setAdjusted]=useState(false)
+  const [game,setGame]=useState(null)
+  const [lit,setLit]=useState(false)
+  const [hour,setHour]=useState(15)
   const outside=!!current.orbit
   const walking=current.walk || !!tour
   const mode=plan?'plan':outside?'outside':walking?'street':'inside'
@@ -134,7 +177,7 @@ function App() {
   useEffect(()=>{
     try {
       viewer.current=createViewer(canvas.current,{
-        ready:()=>setReady(true), error:setError, ruler:setMeasure, tour:setTour,
+        ready:()=>setReady(true), error:setError, ruler:setMeasure, tour:setTour, play:setGame, roomLight:setLit, hour:setHour,
         view:v=>{setCurrent(v); if(v.area) setRoom(v)},
       },furnished)
     } catch(e) {
@@ -155,7 +198,7 @@ function App() {
   },[plan,menu])
   useEffect(()=>{
     selectedThumb.current?.scrollIntoView({block:'nearest',inline:'nearest'})
-  },[current,plan])
+  },[current,plan,!!game])
   useEffect(()=>{
     if(!adjusted)return
     const timer=setTimeout(()=>setAdjusted(false),3400)
@@ -187,9 +230,11 @@ function App() {
   function advance(step) {
     select(slides[(slides.indexOf(current)+step+slides.length)%slides.length])
   }
-  return <main className={plan?'plan':measure?'measuring':''}>
+  return <main className={game?'playing':plan?'plan':measure?'measuring':''}>
     <canvas ref={canvas} tabIndex={0} aria-label="Passeio pelo residencial em 3D"/>
     {!plan && <div className="fade"/>}
+    {ready && !outside && !plan && !game?.notebook && <Joystick viewer={viewer}/>}
+    {game?<PlayHUD viewer={viewer} game={game} room={current} hour={hour}/>:<>
     {plan && <Plan select={select} pose={pose} furnished={furnished}/>}
     <header>
       <div className="brand">
@@ -234,16 +279,20 @@ function App() {
         <p>{current.area} m²{current.detail && <> · <button className="enter" onClick={()=>viewer.current.select(current,true)}>
           {current.detail.name} <ArrowUpRight size={15}/></button></>}</p>}
     </div>
-    <Lighting viewer={viewer} inside={!!current.area}/>
+    <Lighting viewer={viewer} inside={!!current.area} isOn={lit} hour={hour} setHour={setHour}/>
     {!plan && <>
       {measure && <Measure value={measure} close={()=>viewer.current.ruler(false)}/>}
-      {ready && !outside && <Joystick viewer={viewer}/>}
       <section className="gallery" aria-label={walking?'Percurso':outside?'Vistas do prédio':'Ambientes'}>
+        <div className="gallery-actions">
         {tour?<div className="tip"><Footprints/>Use o controle para assumir a caminhada</div>:
         <div className="tip">{outside?<Move3d/>:<MoveHorizontal/>}
           <span className="desktop">{outside?'Arraste para girar · Role para aproximar':'Arraste para olhar · Clique no piso ou use WASD'}</span>
           <span className="mobile">{outside?'Arraste para girar · Pinça para aproximar':'Arraste para olhar · Toque no piso para andar'}</span>
         </div>}
+        {ready && !walking && !measure && <button className="play-entry" onClick={()=>viewer.current.startPlay()}>
+          <Gamepad2 size={19}/>Jogar no apê
+        </button>}
+        </div>
         {walking?<div className="rail route">
           {current===streetView && !tour
             ?<button className="stairs-link" onClick={()=>select(stairView)}>Escada <ArrowUpRight size={15}/></button>
@@ -264,6 +313,7 @@ function App() {
         </div>}
       </section>
     </>}
+    </>}
     {(!ready || error) && <div className="loading" role="status">
       <img src="/casa.svg" width="55" height="55" alt=""/>
       <strong>Santa Branca</strong>
@@ -277,6 +327,8 @@ function App() {
           <p><Move3d/>No prédio, arraste para girar e use a roda ou a pinça para aproximar. Toque numa miniatura para voltar ao enquadramento original.</p>
           <p><Footprints/>Em Rua, use “Ir até o apê” para seguir o percurso guiado. Arraste ou caminhe para assumir o controle. O portão e as portas se abrem ao se aproximar.</p>
           <p><MoveHorizontal/>Para andar, clique no piso, use WASD, as setas ou o controle de toque. Arraste para olhar.</p>
+          <p><Gamepad2/>Em Jogar no apê, mire e use E ou clique para interagir. Use Shift para correr, C para agachar, Espaço para levantar, L para a luz do cômodo e Esc para sair. No celular, toque nos objetos.</p>
+          <p><Hand/>Use Q para trocar a foto da TV, beber suco com a geladeira aberta ou descansar na cama. No Quarto 2, sente na cadeira e use E para abrir o MacBook. Esc volta ao apê.</p>
           <p><Ruler/>Com a régua ativa, marque duas superfícies para medir a distância em linha reta no modelo. Use Esc para sair.</p>
           <p><MousePointer2/>Escolha um ambiente na planta ou nas miniaturas. A câmera salva a vista atual em PNG.</p>
           <p><Sofa/>Use Sem móveis e Com móveis no apartamento ou na planta. A lista mostra as dimensões estimadas de cada peça. A câmera só muda de posição se estiver dentro de um móvel ao ativá-lo.</p>

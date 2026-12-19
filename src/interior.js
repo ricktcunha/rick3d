@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { bounds, height, depth, outline, sections, shower, solids, walls, width } from './plan.js'
+import { bounds, height, depth, outline, roomAt, sections, shower, solids, walls, width } from './plan.js'
+import { switches } from './play.js'
 import { box, cylinder, group, mesh, plane } from './materials.js'
 import { fixtures } from './plumbing.js'
 
@@ -63,8 +64,10 @@ export function windowFrame(root, m, w, h, openView) {
     const glass = plane(root,openView ? m.glass : m.outsideGlass,side*w/4,0,side*.01,
       awning?w-.075:w/2-.038,h-.075)
     glass.castShadow = false
-    if (openView) {
-      const outer=plane(root,m.outsideGlass,side*w/4,0,side*.01+.002,awning?w-.075:w/2-.038,h-.075)
+    // Janelas pequenas (banheiro) mostram o exterior real; nas demais, a
+    // película reflete a rua capturada pela sonda da fachada.
+    if (openView && !awning) {
+      const outer=plane(root,m.outsideGlass,side*w/4,0,side*.01+.002,w/2-.038,h-.075)
       outer.castShadow=false
     }
     if (!awning) box(root,m.alu,side*.009,0,side*.012,.021,h-.06,.021)
@@ -147,20 +150,22 @@ function wallParts(root,m,wall,portals) {
 
 function outlets(p,m) {
   // Posições aproximadas das tomadas e interruptores das fotos.
+  const rockers={}
   for (const [x,z,y,r] of [
-    [1.35,11.05,1.12,1],[1.35,10.18,.3,1],[4.2,10.54,.3,-1],
-    [3.53,9.48,.3,0],[1.35,8.04,1.14,1],
+    ...switches,[1.35,10.18,.3,1],[4.2,10.54,.3,-1],
+    [3.53,9.48,.3,0],
     [6.245,7.42,1.28,-1],[6.245,8.18,1.28,-1],[6.245,8.93,.45,-1],
-    [5.92,6.625,1.16,0],[2.93,6.62,.3,0],[1.35,2.36,1.12,1],[3.92,0,.3,0],
-    [1.15,5.36,1.12,1],[1.44,3.69,.3,0],[3.91,3.69,.3,0],[3.89,6.47,.3,2],[1.2,1.7,1.19,-1],
+    [5.92,6.625,1.16,0],[2.93,6.62,.3,0],[3.92,0,.3,0],
+    [1.44,3.69,.3,0],[3.91,3.69,.3,0],[3.89,6.47,.3,2],
   ]) {
     const g=group(p,x,y,z)
     g.rotation.y=r*Math.PI/2
     box(g,m.enamel,0,0,.01,.076,.12,.014,.005)
-    if (y>1 && x<2) box(g,m.enamel,0,0,.019,.035,.049,.01,.003)
+    if (y>1 && x<2) rockers[roomAt(x,z).id]=box(g,m.enamel,0,0,.022,.035,.049,.013,.003)
     else for (const dir of [-1,0,1])
       cylinder(g,m.iron,dir*.01,dir?0:.005,.018,.002,.003).rotation.x=Math.PI/2
   }
+  return rockers
 }
 
 export function apartment(scene,m) {
@@ -173,17 +178,19 @@ export function apartment(scene,m) {
   const lid = mesh(root,new T.ShapeGeometry(new T.Shape(outline.map(([x,z])=>new T.Vector2(x,z)))),m.ceiling,0,height,0)
   lid.rotation.x=Math.PI/2
   const showerWires=fixtures(root,m)
-  outlets(root,m)
+  const rockers=outlets(root,m)
   const lamps=[]
   for (const [x,z] of [[2.78,10.84],[4.24,7.94],[.5,4.94],[2.79,1.82],[2.71,5.04],[.6,1.29]]) {
     cylinder(root,m.enamel,x,2.684,z,.065,.032,.056)
     cylinder(root,m.enamel,x,2.644,z,.035,.049,.026)
-    mesh(root,new T.SphereGeometry(.046,18,12),m.bulb,x,2.59,z).castShadow=false
+    const bulb=mesh(root,new T.SphereGeometry(.046,18,12),m.bulb.clone(),x,2.59,z)
+    bulb.castShadow=false
     const lamp=new T.PointLight(0xffdfb3,0,4.2,1.8)
     lamp.position.set(x,2.47,z)
     lamp.userData.diffuser=[.14,.14]
     root.add(lamp)
-    lamps.push(lamp)
+    const room=roomAt(x,z).id
+    lamps.push({lamp,bulb,room,rocker:rockers[room]})
   }
   return {root,floor,portals,lamps,showerWires,door:root.getObjectByName('porta-do-apartamento'),floorShade:contactMap()}
 }

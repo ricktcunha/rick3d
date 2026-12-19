@@ -81,6 +81,52 @@ input[type=range]::-webkit-slider-thumb {appearance:none; width:14px; height:14p
 .gallery {position:absolute; left:50%; bottom:max(var(--edge),env(safe-area-inset-bottom)); transform:translateX(-50%); max-width:54vw; display:flex; flex-direction:column; align-items:center; color:white}
 .tip {display:flex; align-items:center; gap:7px; font-size:12px; letter-spacing:-.1px; font-weight:480; margin-bottom:11px; text-shadow:0 1px 6px #111b}
 .tip svg {width:16px; height:16px}
+.gallery-actions {display:flex; align-items:center; justify-content:center; gap:15px; margin-bottom:11px}
+.gallery-actions .tip {margin:0}
+.play-entry {gap:9px; font-size:13px; font-weight:630; border-radius:14px; background:var(--paper); color:var(--green); padding:10px 17px; box-shadow:0 4px 18px #0a170d36; white-space:nowrap}
+.play-entry:hover {background:#def3cc}
+.playing .fade {background:linear-gradient(#08160e4d,transparent 16%,transparent 84%,#08160e59)}
+.playing canvas {cursor:crosshair}
+.play-hud {position:absolute; inset:max(var(--edge),env(safe-area-inset-top)) var(--edge) max(var(--edge),env(safe-area-inset-bottom)); pointer-events:none; color:var(--paper); font-size:13px; font-weight:540}
+.play-hud button {pointer-events:auto}
+.hud-panel {display:flex; position:absolute; gap:10px; align-items:center; padding:10px 15px; border-radius:16px; background:#10241ee0; border:1px solid #ffffff45; backdrop-filter:blur(14px); box-shadow:0 4px 18px #08160e21; min-height:46px}
+.play-room strong {font-weight:620}
+.play-room span {border-left:1px solid #ffffff50; padding-left:10px; color:#dce6db; font-variant-numeric:tabular-nums}
+.play-exit {right:0}
+.play-hud kbd {font:600 12px 'Inter Variable',sans-serif; color:var(--paper); background:#ffffff1c; padding:3px 6px; min-width:23px; border-radius:6px; border:1px solid #ffffff4a; text-align:center}
+.reticle {position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); border:1px solid #152b22a8; background:white; width:7px; height:7px; border-radius:50%; box-shadow:0 0 4px #08160e88}
+.reticle.focused::after {content:''; position:absolute; inset:-7px; border-radius:50%; border:1.5px solid white; box-shadow:0 0 5px #08160e88}
+.actions,.play-notice,.play-controls {left:50%; transform:translateX(-50%); white-space:nowrap}
+.actions {position:absolute; top:66%; display:flex; gap:8px; justify-content:center}
+.actions.desk-action {top:min(78%,calc(100% - 116px))}
+.play-notice {top:10%; min-height:36px; padding:8px 14px}
+.play-action {position:static; padding:11px 17px; font-weight:600; font-size:14px}
+.play-action kbd {color:var(--green); background:var(--paper)}
+.play-controls {bottom:0; gap:20px; padding:6px 17px}
+.play-controls>* {display:flex; gap:7px; align-items:center}
+.play-controls button {height:34px}
+.play-controls button[aria-pressed=true] {color:#ffdf92}
+.play-controls button svg,.play-action svg,.touch-hint {display:none}
+.playing .stick {bottom:max(35px,env(safe-area-inset-bottom)); color:var(--green)}
+@media(max-width:760px) {
+  .gallery-actions:has(.play-entry) .tip,.play-controls>span {display:none}
+  .play-controls {gap:12px; padding:5px 10px}
+}
+@media(pointer:coarse) {
+  .gallery-actions:has(.play-entry) .tip,.play-hud kbd,.play-controls>span {display:none}
+  .play-controls {left:auto; right:0; transform:none; padding:5px; gap:3px; bottom:16px}
+  .play-controls button {height:55px; flex-direction:column; min-width:62px; gap:5px; font-size:11px; padding:0 7px}
+  .play-controls button svg,.play-action svg {display:block}
+  .play-room,.play-exit {padding:9px 13px; gap:8px}
+  .touch-hint {display:block; position:absolute; top:59px; width:100%; font-size:12px; text-align:center; text-shadow:0 1px 5px #000,0 0 12px #000}
+  .actions {top:61%}
+  .play-notice {top:94px}
+  .play-entry {font-size:12px; padding:8px 14px}
+}
+@media(max-width:520px) {
+  .actions {flex-direction:column; gap:5px}
+  .play-action {padding:8px 12px; font-size:13px; min-height:42px}
+}
 .rail {display:flex; align-items:center; gap:4px; max-width:100%; background:#16261f8f; backdrop-filter:blur(20px); border:1px solid #ffffff4d; padding:6px 4px; border-radius:20px; box-shadow:0 3px 20px #17180e18}
 .rail .icon {flex:none; width:30px; border-radius:50%}
 .rail .icon:hover {background:#ffffff14}

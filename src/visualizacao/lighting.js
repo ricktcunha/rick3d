@@ -209,18 +209,22 @@ const composite = `
         +.24*textureLod(highlights,uv,glowLevel+1.5).rgb;
     }
     if (visibility > 0.) c += visibility * flare(uv);
-    // Preserve midtone contrast. Highlights gradually lose saturation as
-    // they approach white instead of clipping one channel at a time.
-    c=pow(max(c,vec3(0.)),vec3(1.075))*1.29;
-    // A cooler fill in the shadows keeps concrete and metal distinct from oak.
-    c*=mix(vec3(.96,1.,1.075),vec3(1.),smoothstep(.03,.45,c.g));
-    float peak=max(max(c.r,c.g),c.b);
-    if(peak>.57){
-      float x=peak-.57;
-      c*=(.57+.43*x/(x+.43-.085*smoothstep(0.,.6,x)))/peak;
-      c=mix(c,vec3(1.),.4*smoothstep(1.35,5.,peak));
-    }
-    gl_FragColor=vec4(c,1.);
+    // Filmic tone mapping. The ACES fit keeps highlights luminous instead of
+    // flattening them into pastel, while darker surfaces retain their depth.
+    c=max(c,vec3(0.))*1.06;
+    c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);
+    // Restore a little saturation after the curve; warm the lights and cool
+    // the deepest shadows slightly so plaster, timber and sky stay distinct.
+    float luma=dot(c,vec3(.2126,.7152,.0722));
+    c=mix(vec3(luma),c,1.13);
+    c*=mix(vec3(.975,1.,1.035),vec3(1.025,1.,.972),smoothstep(.14,.86,luma));
+    // Subtle vignette keeps the eye on the centre of the framing.
+    vec2 vignette=vUv-.5;
+    c*=1.-.14*dot(vignette,vignette);
+    // Ordered dither prevents banding in the sky and wall gradients after
+    // 8-bit output without lifting the black level.
+    c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;
+    gl_FragColor=vec4(max(c,vec3(0.)),1.);
     #include <colorspace_fragment>
   }`
 

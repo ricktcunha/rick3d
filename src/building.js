@@ -335,8 +335,8 @@ function streetDetails(p,m) {
 function surroundings(p,m) {
   const tree=streetTrees({texture:m.texture,group,surface})
   const grass=m.grass
-  const colors=[0xe3dcd0,0xbdb9b4,0xeadbbf,0xe1e5e0].map(v=>surface(v))
-  const roofColor=surface(0x974830)
+  const colors=[0xd8cdbd,0xb4aba0,0xdcc7a5,0xcdd5cb].map(v=>surface(v))
+  const roofColor=surface(0x8b4633)
   box(p,grass,0,-6.19,0,200,.28,190)
   for (const side of [-1,1]) {
     box(p,grass,center+side*35,-4.59,9.85,57,2.8,27)

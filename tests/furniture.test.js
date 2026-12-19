@@ -29,6 +29,21 @@ test('os ambientes e detalhes do inventário têm câmeras livres nas duas vers�
   }
 })
 
+test('o Quarto 1 dá acesso à janela, aos nichos e à cama e reserva espaço para abrir o guarda-roupa',()=>{
+  const p={x:.52,y:0,z:3.05}
+  for(const [x,z] of [[2.58,3.05],[2.58,1.56],[3.91,1.56],[3.14,1.32],[2.04,1.32],
+    [2.04,.79],[1.81,.79],[2.04,.79],[2.04,1.32],[2.66,1.68],[2.66,2.46],[3.58,2.46]]) {
+    move(p,x-p.x,z-p.z,furnitureBounds)
+    assert.ok(Math.hypot(x-p.x,z-p.z)<.001,`destino ${x}, ${z}`)
+  }
+  const wardrobe=layout.find(item=>item.id==='wardrobe')
+  const [left,front,right]=wardrobe.bounds
+  for(const o of layout.filter(item=>item.room==='quarto1' && item!==wardrobe)) {
+    const [l,t,r,b]=o.bounds
+    assert.ok(r<=left || l>=right || t>=front || b<=front-.8,o.name)
+  }
+})
+
 test('ativar os móveis libera a câmera no mesmo cômodo; o tapete continua transitável',()=>{
   for(const {id,x,z,room} of layout){
     if(!canStand(x,z))continue

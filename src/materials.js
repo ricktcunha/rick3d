@@ -89,9 +89,9 @@ function glazing(transmission) {
         vec3 delta=point-vec3(0.,1.1,12.85);
         if(n.z>.95 && abs(delta.z)<1.) r=normalize(r+delta/21.);
         vec3 outside=textureCube(street,r).rgb;
-        vec3 interior=mix(vec3(.022,.025,.024),vec3(.084,.049,.021),darkness);
-        vec3 tint=vec3(.79,.84,.86);
-        vec3 color=mix(interior,outside*tint,.105+.72*edge);
+        vec3 interior=mix(vec3(.03,.035,.038),vec3(.09,.054,.025),darkness);
+        vec3 tint=vec3(.82,.87,.9);
+        vec3 color=mix(interior,outside*tint,.17+.68*edge);
         gl_FragColor=vec4(color,1.-transmission*(1.-edge));
         #include <colorspace_fragment>
       }`,
@@ -146,7 +146,7 @@ export function materials(manager) {
     const t = loader.load(url)
     t.colorSpace = color ? T.SRGBColorSpace : T.NoColorSpace
     t.wrapS = t.wrapT = T.RepeatWrapping
-    t.anisotropy = 8
+    t.anisotropy = 16
     return t
   }
   function maps(name, strength, rough=true) {
@@ -177,16 +177,16 @@ export function materials(manager) {
   for (const t of [floorTiles.normalMap,floorTiles.roughnessMap])
     t.repeat.set(width/side,depth/side)
   const tiles = canvasMap((c,s) => {
-    c.fillStyle='#fcfbfa'
+    c.fillStyle='#f5f3ee'
     c.fillRect(0,0,s,s)
-    c.strokeStyle='#bdb9ad'
-    c.lineWidth=2.1
+    c.strokeStyle='#aaa497'
+    c.lineWidth=2.4
     c.strokeRect(0,0,s,s)
-    c.fillStyle='#bdb9ad'
-    c.fillRect(0,s/2-1,s,2)
+    c.fillStyle='#aaa497'
+    c.fillRect(0,s/2-1.2,s,2.4)
   },512)
   tiles.wrapS = tiles.wrapT = T.RepeatWrapping
-  tiles.anisotropy=8
+  tiles.anisotropy=16
   const grout=canvasMap((c,s)=>{
     c.fillStyle='#9a9a9a'
     c.fillRect(0,0,s,s)
@@ -197,7 +197,7 @@ export function materials(manager) {
   },512)
   grout.colorSpace=T.NoColorSpace
   grout.wrapS=grout.wrapT=T.RepeatWrapping
-  grout.anisotropy=8
+  grout.anisotropy=16
   const shade = new T.MeshBasicMaterial({
     map:canvasMap((c,s) => {
       const r = s/2, g = c.createRadialGradient(r,r,0,r,r,r)
@@ -210,15 +210,15 @@ export function materials(manager) {
   })
   return {
     texture, shade,
-    plaster: finish(0xfffdf8,plaster,1.6),
-    ceiling: surface(0xfffefa),
-    paint: finish(0xfaf9f7,plaster,2),
+    plaster: finish(0xfff8ef,plaster,1.6),
+    ceiling: surface(0xfffbf4),
+    paint: finish(0xfaf6f0,plaster,2),
     ivory: facade(facadePaint.ivory),
     graphite: facade(facadePaint.graphite),
     trim: finish(0xb8b6b2,plaster,1.5),
     base: finish(0x606265,plaster,1.4),
-    tile: finish(0xe9e7de,{map:tiles,bumpMap:grout,bumpScale:.0018,roughness:.255},.6,.6),
-    floor: surface(0xffffff,{...floorTiles,roughness:.9,envMapIntensity:.24}),
+    tile: finish(0xe4e1d8,{map:tiles,bumpMap:grout,bumpScale:.0018,roughness:.255},.6,.6),
+    floor: surface(0xffffff,{...floorTiles,roughness:.8,envMapIntensity:.32}),
     skirting: finish(0xffffff,{map:floorTiles.map,roughness:.28},width,depth),
     granite: finish(0xf6f6f6,{map:texture('/materials/bancada.webp'),roughness:.24,envMapIntensity:.5},.34),
     inox: surface(0xf7f6f0,{roughness:.17,metalness:.74,envMapIntensity:2}),
@@ -241,13 +241,13 @@ export function materials(manager) {
     enamel: surface(0xfffdfc,{roughness:.26}),
     water: surface(0x94bdc5,{roughness:.06,transparent:true,opacity:.49}),
     iron: surface(0x25282b,{metalness:.47,roughness:.4}),
-    alu: surface(0xdfe2e4,{metalness:.43,roughness:.28}),
+    alu: surface(0xe6e8ea,{metalness:.32,roughness:.32,envMapIntensity:1.15}),
     rubber: surface(0x31333a),
     glass: surface(0xbddfea,{transparent:true,opacity:.085,roughness:.09,depthWrite:false,side:T.DoubleSide}),
     entryGlass: glazing(.56),
     outsideGlass: glazing(0),
-    roof: finish(0x96452e,{...plaster,roughness:.88},.74),
-    grass: finish(0x6b804e,{...stone,roughness:1},1.8),
+    roof: finish(0x8e4d3a,{...plaster,roughness:.88},.74),
+    grass: surface(0x5c7549,{roughness:1,envMapIntensity:.22}),
     paving: finish(0xeee9df,{map:texture('/materials/paving.webp'),roughness:.94},.76),
     concrete: finish(0xe6e2d9,{...maps('concrete',.6),roughness:.96},2.9),
     road: finish(0x959595,{...maps('asfalto',.7,false),roughness:1},3.6),

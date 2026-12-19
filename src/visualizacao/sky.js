@@ -55,7 +55,7 @@ const atmosphere = `
   void main() {
     vec3 dir = normalize(ray);
     float altitude = max(0., dir.y);
-    vec3 sky = mix(horizon, zenith, 1. - exp(-3.9 * altitude));
+    vec3 sky = mix(horizon, zenith, 1. - exp(-3.1 * altitude));
     float d = distance(dir, sunDir);
     float haze = exp(-d * 2.6);
     sky += glare * haze * (horizon * .27 + sunColor * .14);
