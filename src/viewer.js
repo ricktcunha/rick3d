@@ -3,15 +3,17 @@ import { apartment } from './interior.js'
 import { building, projectElevation } from './building.js'
 import { daylight } from './daylight.js'
 import { materials } from './materials.js'
-import { furnish } from './furniture/index.js'
-import { closeups, freeSpot, furnitureBounds } from './furniture/layout.js'
+import { customize, furnishingSteps } from './furniture/index.js'
+import { closeups, freeSpot } from './furniture/layout.js'
+import { plannedCloseups, plannedDetails, plannedViews } from './furniture/plannedLayout.js'
 import { access, eyeHeight, floorAt, gateOffset, gateZ, guide, heading, location, move, route, stairView, streetView, uphill } from './path.js'
 import { center, level, roomAt, rooms } from './plan.js'
 import { createAvatar } from './avatar.js'
-import { actionAt, mirrorPose, openBounds, playViews, seats, swingBounds } from './play.js'
+import { actionAt, mirrorPose, mixedPlay, realPlay } from './play.js'
 import { initialScreens, nextPhoto, photos } from './media.js'
 import { createLighting } from './visualizacao/lighting.js'
-import { adaptiveQuality, savedQuality, pixelRatio, profiles, saveQuality } from './visualizacao/quality.js'
+import { mergeDetails } from './visualizacao/visibility.js'
+import { adaptiveQuality, savedQuality, pixelRatio, saveQuality } from './visualizacao/quality.js'
 
 // Nas vistas de frente, enquadre a largura do prédio em telas estreitas
 // sem cortar o telhado nem a base em telas largas.
@@ -28,16 +30,18 @@ export const views = [
 const clamp=T.MathUtils.clamp
 const arrows=['ArrowUp','ArrowLeft','ArrowDown','ArrowRight','KeyW','KeyA','KeyS','KeyD']
 
-export function createViewer(canvas, events, furnished=true) {
+export function createViewer(canvas, events, version='sim', reuse=[]) {
   const renderer=new T.WebGLRenderer({canvas,alpha:false,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true
   renderer.shadowMap.autoUpdate=false
   renderer.shadowMap.type=T.PCFShadowMap
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(60,1,.025,180)
+  scene.matrixAutoUpdate=false
   camera.rotation.order='YXZ'
   const stop=new AbortController()
   const listen=(target,type,fn,opts)=>target.addEventListener(type,fn,{...opts,signal:stop.signal})
-  let ready=false, failed=false, frame, last, stillTimer, moving=false
+  let ready=false, firstFrame=true, failed=false, frame, last, stillTimer, moving=false, compiling=0
+  let width=1, height=1
   let active=views[0], hour=15, light=null, paused=false, zoom=1
   let angle, elevation, distance, cameraHeight=eyeHeight
   let quality=adaptiveQuality(savedQuality())
@@ -45,7 +49,7 @@ export function createViewer(canvas, events, furnished=true) {
   const pointers=new Map()
   const ray=new T.Raycaster()
   const coords=new T.Vector2()
-  let tap, destination
+  let tap, destination, preview
   const feet=new T.Vector3()
   let routeIndex=0, heldTour=false, measuring=false
   let shadowPose=[0,0,0]
@@ -53,46 +57,146 @@ export function createViewer(canvas, events, furnished=true) {
   const manager=new T.LoadingManager()
   const m=materials(manager)
   const home=apartment(scene,m)
-  const furniture=furnish(home.root,m)
-  let avatar
-  const mirror=furniture.getObjectByName('espelho')
-  const hinge=furniture.getObjectByName('dobradiça-geladeira')
-  const tv=furniture.getObjectByName('tv-ligada')
-  const screens={tv,laptop:furniture.getObjectByName('macbook'),monitor:furniture.getObjectByName('monitor')}
-  const pictures=photos.map(photo=>m.texture(photo.url))
+  let furniture, avatar, hinge, tv, screens, rotor, drinks, mirror
+  const variants=new Map(), assembly=new Map()
+  let idleBuild, previewFrame=false
+  const planned=()=>version==='planejado'
+  const preset=view=>planned() && plannedViews[view.id] || view
+  let play=planned()?mixedPlay(reuse):realPlay
+  let applyChoices, shopping=false, hoverFrame, hovered
+  function prepareChoice(group){
+    group.traverse(o=>{o.updateMatrix();o.matrixAutoUpdate=false})
+    mergeDetails(group)
+    lights.prepare(group)
+    pipeline.addGroup(group)
+  }
+  function bindInteractions(){
+    // A tela desligada é invisível, mas seu grupo precisa estar na versão ativa.
+    const named=new Map()
+    function collect(o){
+      if(o.name)named.set(o.name,o)
+      if(o.visible)for(const child of o.children)collect(child)
+    }
+    collect(furniture)
+    hinge=named.get('dobradiça-geladeira')
+    tv=named.get('tv-ligada')
+    screens={tv,laptop:named.get('macbook'),monitor:named.get('monitor')}
+    rotor=named.get('hélice')
+    drinks=[0,1,2].map(i=>named.get(`suco-${i}`))
+    mirror=named.get('espelho').getRenderTarget()
+    if(!renderer.extensions.has('EXT_color_buffer_float')) mirror.texture.type=T.UnsignedByteType
+    renderer.shadowMap.needsUpdate=true
+  }
+  const pictures=new Map()
   const selected={...initialScreens}
-  for(const [name,screen] of Object.entries(screens)) screen.material.map=pictures[selected[name]]
-  const rotor=furniture.getObjectByName('hélice')
-  const drinks=[0,1,2].map(i=>furniture.getObjectByName(`suco-${i}`))
   let notebook=false, resumeLock=false, fan=false, notice='', noticeTimer
   let playing=false, locked=false, crouched=false, seat=null, looking=false, transition
   let open=false, swing=0, hud, roomLights={}
   const lit=()=>roomLights[active.id]??light??(hour>=18.5)
-  function showFurniture(enabled) {
-    furniture.visible=enabled
-    home.showerWires.visible=!enabled
+  function buildFurniture(design,deadline) {
+    const isPlanned=design==='planejado'
+    if(!assembly.has(design)) {
+      const root=new T.Group()
+      root.visible=false
+      home.root.add(root)
+      assembly.set(design,furnishingSteps(root,m,isPlanned,home.lamps))
+    }
+    const steps=assembly.get(design)
+    const start=performance.now()
+    let step=steps.next()
+    while(!step.done) {
+      if(deadline && (deadline.timeRemaining()<7 || performance.now()-start>=6)) return
+      step=steps.next()
+    }
+    assembly.delete(design)
+    const root=step.value
+    mergeDetails(root)
+    lights.prepare(root)
+    pipeline.addGroup(root)
+    if(isPlanned){
+      applyChoices=customize(root,m,prepareChoice)
+      applyChoices(reuse)
+    }
+    variants.set(design,root)
+    if(ready) prepareMaterials(root,!!deadline)
   }
-  showFurniture(furnished)
-  const obstacles=()=>!furniture.visible?undefined:swing!==Number(open)?swingBounds:open?openBounds:furnitureBounds
+  function scheduleFurniture() {
+    if(!window.requestIdleCallback || idleBuild!=null || version==='nao' || variants.has(version) ||
+       inApartment() || active.study || (outside() && (moving || quality.constrained || quality.mode==='eco'))) return
+    idleBuild=requestIdleCallback(deadline=>{
+      idleBuild=null
+      if(paused || stop.signal.aborted || inApartment() || active.study || (outside() && moving) ||
+         version==='nao' || variants.has(version)) return
+      if(deadline.timeRemaining()>=7) buildFurniture(version,deadline)
+      scheduleFurniture()
+    })
+  }
+  // Se o visitante chegar antes do fim da montagem, complete apenas o que falta.
+  function showFurniture(enabled=playing || version!=='nao') {
+    const show=enabled && (inApartment() || active.id==='escada' || active.id==='andar')
+    const design=planned()?'planejado':'sim'
+    if(show && (!furniture || furniture!==variants.get(design))) {
+      if(furniture) furniture.visible=false
+      if(!variants.has(design)) buildFurniture(design)
+      furniture=variants.get(design)
+      furniture.visible=true
+      bindInteractions()
+    }
+    if(furniture && furniture.visible!==show) {
+      furniture.visible=show
+      renderer.shadowMap.needsUpdate=true
+    }
+    home.showerWires.visible=!enabled
+    home.originalKitchen.visible=!(show && planned())
+    home.floor.userData.laminate=show && planned()
+    // O monitor também aparece através da porta aberta no corredor.
+    if(show && (active.id==='quarto2' || active.id==='corredor')) {
+      showPhoto('laptop',selected.laptop)
+      showPhoto('monitor',selected.monitor)
+    }
+  }
+  const obstacles=()=>!furniture?.visible?undefined:swing!==Number(open)?play.swingBounds:open?play.openBounds:play.bounds
   const exterior=building(scene,m)
+  const animated=new Set([...exterior.gate,...exterior.panels,home.door,...home.lamps.map(f=>f.rocker)])
+  mergeDetails(scene,animated)
+  // Os demais objetos do prédio mantêm a transformação original entre quadros.
+  scene.traverse(o=>{
+    if((o.isGroup || o.isMesh) && !animated.has(o)) {
+      o.updateMatrix()
+      o.matrixAutoUpdate=false
+    }
+  })
   let study
   const lights=daylight(scene,renderer,m,home,exterior)
-  const pipeline=createLighting(renderer,{...home,bounce:lights.bounce})
-  if(!renderer.extensions.has('EXT_color_buffer_float')) mirror.getRenderTarget().texture.type=T.UnsignedByteType
+  const pipeline=createLighting(renderer,{...home,bounce:lights.bounce,exterior})
   const outside=()=>!!active.orbit
   const inApartment=()=>!outside() && !active.walk
-  const renderProfile=()=>quality.mode==='auto' && !moving
-    ? (quality.constrained?profiles.medium:profiles.high)
-    : quality.profile
+  const renderProfile=()=>moving?quality.profile:quality.still
+  let lightDirty=true, changingTime=false, lightTimer
 
+  // Sobreponha a compilação ao download de texturas sem bloquear a interface.
+  // Se o driver não oferecer compilação paralela, o primeiro desenho a fará.
+  async function prepareMaterials(group,background=false) {
+    if(!renderer.extensions.has('KHR_parallel_shader_compile')) return
+    if(!background) compiling++
+    try {
+      await pipeline.compile(group,camera,scene)
+    } catch(error) {
+      console.warn('Não foi possível antecipar a compilação dos materiais.',error)
+    } finally {
+      if(!background) {
+        compiling--
+        refresh()
+      }
+    }
+  }
   function refresh() {
-    if (!paused && ready && !frame && !stop.signal.aborted) frame=requestAnimationFrame(render)
+    if (!paused && ready && !compiling && !frame && !stop.signal.aborted) frame=requestAnimationFrame(render)
   }
   function resize() {
-    const w=Math.max(1,canvas.clientWidth), h=Math.max(1,canvas.clientHeight)
-    renderer.setPixelRatio(pixelRatio(renderProfile(),w,h,devicePixelRatio))
-    renderer.setSize(w,h,false)
-    camera.aspect=w/h
+    width=Math.max(1,canvas.clientWidth)
+    height=Math.max(1,canvas.clientHeight)
+    camera.aspect=width/height
     lens()
     refresh()
   }
@@ -109,9 +213,14 @@ export function createViewer(canvas, events, furnished=true) {
     camera.updateProjectionMatrix()
   }
   function relight() {
-    lights.update(hour,light,!inApartment(),roomLights)
+    lightDirty=true
     events.roomLight(lit())
     refresh()
+  }
+  function applyLight() {
+    if(!lightDirty) return
+    lights.update(hour,light,!inApartment(),roomLights,quality.smallShadows,changingTime)
+    lightDirty=false
   }
   function select(view,focus=false) {
     endPlay()
@@ -121,22 +230,29 @@ export function createViewer(canvas, events, furnished=true) {
     if(!!view.study!==!!active.study) {
       if(!study) {
         study=new T.Group()
-        projectElevation(study,m)
-        scene.add(study)
+          projectElevation(study,m)
+          mergeDetails(study)
+          scene.add(study)
+          lights.prepare(study)
+          pipeline.addGroup(study)
       }
       study.visible=!!view.study
       home.root.visible=exterior.structure.visible=exterior.upper.visible=!study.visible
       renderer.shadowMap.needsUpdate=true
     }
     active=view
+    showFurniture()
     reset()
-    const pose=typeof focus==='object'?focus:focus && view.detail?view.detail:view
+    previewFrame=true
+    const pose=typeof focus==='object'?focus:focus && view.detail?
+      (planned() && plannedDetails[view.detail.id] || view.detail):preset(view)
+    preview=pose
     zoom=pose.zoom??1
     cameraHeight=pose.cameraHeight??eyeHeight
     if (view.orbit) {
       ;[angle,elevation,distance]=view.orbit
     } else {
-      const [x,z]=pose.eye
+      const [x,z]=inApartment() && furniture?.visible?freeSpot(...pose.eye,play.bounds):pose.eye
       feet.set(x,floorAt(x,z,view.level??0,obstacles()),z)
       camera.position.set(x,feet.y+cameraHeight,z)
       const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight)
@@ -168,10 +284,12 @@ export function createViewer(canvas, events, furnished=true) {
     refresh()
   }
   function reset() {
+    clearPrice()
     keys.clear()
     stick.set(0,0)
     pointers.clear()
     tap=destination=null
+    clearTimeout(stillTimer)
     moving=false
     last=undefined
     refresh()
@@ -183,10 +301,9 @@ export function createViewer(canvas, events, furnished=true) {
     ruler(false)
     reset()
     showFurniture(true)
-    const [a,b]=active.eye
-    const view=Math.hypot(feet.x-a,feet.z-b)<.02?playViews[active.id]:null
-    const [x,z]=view?.eye??freeSpot(feet.x,feet.z)
-    feet.set(x,floorAt(x,z,feet.y,furnitureBounds),z)
+    const view=preview===preset(active)?play.views[active.id]:null
+    const [x,z]=view?.eye??freeSpot(feet.x,feet.z,play.bounds)
+    feet.set(x,floorAt(x,z,feet.y,play.bounds),z)
     playing=true
     cameraHeight=eyeHeight
     camera.position.copy(feet)
@@ -194,6 +311,8 @@ export function createViewer(canvas, events, furnished=true) {
     zoom=1
     lens()
     if(view) camera.lookAt(...view.target)
+    else if(preview?.playTarget) camera.lookAt(...preview.playTarget)
+    preview=null
     renderer.shadowMap.needsUpdate=true
     canvas.focus()
     updateHud()
@@ -218,7 +337,7 @@ export function createViewer(canvas, events, furnished=true) {
     swing=hinge.rotation.y=0
     hinge.updateMatrix()
     tv.visible=false
-    showFurniture(furnished)
+    showFurniture()
     renderer.shadowMap.needsUpdate=true
     zoom=1
     lens()
@@ -231,11 +350,11 @@ export function createViewer(canvas, events, furnished=true) {
   function aim(x=0,y=0) {
     camera.updateMatrixWorld()
     ray.setFromCamera(coords.set(x,y),camera)
-    return actionAt(ray.ray,active.id,open,seat)
+    return actionAt(ray.ray,active.id,open,seat,planned(),play.targets)
   }
   function updateHud() {
     const id=transition || notebook?null:aim()
-    const label=seats[id]?.label ?? ({
+    const label=play.seats[id]?.label ?? ({
       tv:tv.visible?'Desligar TV':'Ligar TV',
       laptop:'Usar MacBook',
       fan:fan?'Desligar ventilador':'Ligar ventilador',
@@ -246,7 +365,7 @@ export function createViewer(canvas, events, furnished=true) {
     const hideAim=!!transition || (looking && id==='mirror') || (seat && (id==='tv' || id==='laptop'))
     const extra=id==='tv' && tv.visible?'Trocar foto':
       id==='fridge' && open && drinks.some(b=>b.visible)?'Beber suco':
-      seat===seats.bed && !transition?`Descansar até ${hour<18?'20h':'7h'}`:null
+      seat===play.seats.bed && !transition?`Descansar até ${hour<18?'20h':'7h'}`:null
     const next={label,extra,crouched,seated:!!seat,locked,lit:lit(),hideAim:!!hideAim,
       notebook,atDesk:id==='laptop',notice,...selected,tvOn:tv.visible}
     if(!hud || Object.keys(next).some(k=>hud[k]!==next[k])) {
@@ -262,7 +381,10 @@ export function createViewer(canvas, events, furnished=true) {
   }
   function showPhoto(device,index) {
     selected[device]=index
-    screens[device].material.map=pictures[index]
+    if(!pictures.has(index)) pictures.set(index,m.texture(photos[index].url))
+    const material=screens[device].material
+    if(!material.map) material.needsUpdate=true
+    material.map=pictures.get(index)
     if(device==='tv') tv.visible=true
     refresh()
   }
@@ -278,7 +400,7 @@ export function createViewer(canvas, events, furnished=true) {
       bottle.visible=false
       renderer.shadowMap.needsUpdate=true
       notify(`Suco gelado! Restam ${drinks.filter(b=>b.visible).length} de 3.`)
-    } else if(seat===seats.bed) {
+    } else if(seat===play.seats.bed) {
       hour=hour<18?20:7
       light=null
       roomLights={}
@@ -341,16 +463,19 @@ export function createViewer(canvas, events, furnished=true) {
   function interact(id=aim()) {
     if(!playing || transition || notebook || !id) return
     destination=null
-    if(seats[id]) {
-      seat=seats[id]
+    if(play.seats[id]) {
+      seat=play.seats[id]
       positionAt(seat.stand,seat.target)
     } else if(id==='fridge') {
       // Se o visitante estiver no arco da porta, dê um passo para trás.
-      if(floorAt(feet.x,feet.z,feet.y,swingBounds)==null) {
+      if(floorAt(feet.x,feet.z,feet.y,play.swingBounds)==null) {
         positionAt([feet.x,8.23])
       }
       open=!open
-    } else if(id==='tv') tv.visible=!tv.visible
+    } else if(id==='tv') {
+      if(tv.visible) tv.visible=false
+      else showPhoto('tv',selected.tv)
+    }
     else if(id==='laptop') useNotebook(true)
     else if(id==='fan') fan=!fan
     else if(id==='light') toggleLight()
@@ -406,7 +531,9 @@ export function createViewer(canvas, events, furnished=true) {
     const gate=active===gateView?.5:openings.gate
     const swing=-Math.PI*.498*door
     const pose=[gate,hall,door]
-    if(pose.some((v,i)=>Math.abs(shadowPose[i]-v)>.075 || (v!==shadowPose[i] && (v===0 || v===1 || !moving)))) {
+    // Enquanto a folha desliza, preserve o mapa do sol. Refaça-o nos
+    // extremos e ao parar, inclusive se a porta ficou entreaberta.
+    if(pose.some((v,i)=>v!==shadowPose[i] && (v===0 || v===1 || !moving))) {
       renderer.shadowMap.needsUpdate=true
       shadowPose=pose
     }
@@ -441,6 +568,7 @@ export function createViewer(canvas, events, furnished=true) {
     }
     if(transition) return
     const walking=dx || dz || destination
+    if(walking || routeIndex) preview=null
     if(seat) {
       if(walking) stand()
       return
@@ -472,13 +600,14 @@ export function createViewer(canvas, events, furnished=true) {
     const delta=pos.y+cameraHeight-camera.position.y
     if (Math.abs(delta)>.001) {
       camera.position.y+=delta*(1-Math.exp(-14*dt))
-      refresh()
+      markMotion()
     } else camera.position.y=pos.y+cameraHeight
     const room=location(pos)
     if (room!==active) {
       const change=!!active.walk!==!!room.walk
       active=room
       if(playing && room.walk) endPlay()
+      showFurniture()
       events.view(room)
       if(change) relight()
       else events.roomLight(lit())
@@ -487,36 +616,58 @@ export function createViewer(canvas, events, furnished=true) {
   }
   function render(now) {
     frame=undefined
-    if (paused || !ready) return
+    if (paused || !ready || compiling) return
     const navigating=arrows.some(k=>keys.has(k)) || !!stick.lengthSq() || !!destination || (routeIndex>0 && !heldTour)
-    const dt=last==null?1/60:clamp((now-last)/1000,0,.09)
+    const dt=last==null?1/60:clamp((now-last)/1000,0,.065)
     last=now
+    if(navigating || (previewFrame && quality.mode==='auto')) markMotion()
+    previewFrame=false
     if(!notebook) step(dt)
+    if(compiling) return
     if(playing) animatePlay(dt)
-    if (navigating) markMotion()
-    quality.sample(now,navigating || pointers.size>0 || (fan && active.id==='quarto1'))
+    const animating=transition || swing!==Number(open) || (fan && active.id==='quarto1')
+    quality.sample(now,moving && (navigating || pointers.size>0 || locked || !!animating))
+    draw()
+    if(firstFrame) {
+      firstFrame=false
+      events.ready()
+    }
+    if (measuring) drawRuler()
+    if(!moving || active.walk) scheduleFurniture()
+    if(!frame) last=undefined
+  }
+  function draw() {
     const profile=renderProfile()
-    const dpr=pixelRatio(profile,canvas.clientWidth,canvas.clientHeight,devicePixelRatio)
-    if (renderer.getPixelRatio()!==dpr) resize()
+    lights.navigating.value=profile.mirror===0
+    applyLight()
+    const dpr=pixelRatio(profile,width,height,devicePixelRatio)
+    if(renderer.getPixelRatio()!==dpr || canvas.width!==Math.floor(width*dpr) || canvas.height!==Math.floor(height*dpr))
+      renderer.setDrawingBufferSize(width,height,dpr)
+    canvas.classList.toggle('moving',moving)
     // Só a câmera do visitante usa o espelho. A sonda da rua e o reflexo do piso ficam na camada 0.
-    const reflecting=furniture.visible && active.id==='banheiro' && (playing || profile.mirror)
-    if(playing && reflecting && !avatar) avatar=createAvatar(scene)
+    const reflecting=furniture?.visible && active.id==='banheiro' && (profile.mirror || (playing && (!moving || looking)))
+    if(playing && reflecting && !avatar) {
+      avatar=createAvatar(scene)
+      lights.prepare(scene)
+    }
     avatar?.(camera,playing && reflecting)
-    if(reflecting) camera.layers.enable(1)
-    else camera.layers.disable(1)
-    const glass=furniture.visible && profile.mirror && !moving
+    if(reflecting) {
+      const reduced=quality.mode==='eco' || (moving && quality.mode==='auto' && !profile.mirror)
+      mirror.setSize(reduced?512:1024,reduced?384:768)
+      camera.layers.enable(1)
+    } else camera.layers.disable(1)
+    const glass=furniture?.visible && profile.mirror && !moving
     if(glass && active.id==='sala' && !tv.visible) camera.layers.enable(3)
     else camera.layers.disable(3)
     if(glass && active.id==='cozinha') camera.layers.enable(4)
     else camera.layers.disable(4)
-    pipeline.draw(scene,camera,null,0,1,profile,moving?quality.motionScale:1)
-    if (measuring) drawRuler()
-    if (navigating) refresh()
+    pipeline.draw(scene,camera,null,0,1,profile,moving?quality.motionScale:1,inApartment())
   }
   function markMotion() {
+    if(hovered)clearPrice()
     moving=true
     clearTimeout(stillTimer)
-    stillTimer=setTimeout(()=>{moving=false; refresh()},230)
+    stillTimer=setTimeout(()=>{moving=false; refresh()},360)
     refresh()
   }
   function ruler(enabled) {
@@ -535,7 +686,38 @@ export function createViewer(canvas, events, furnished=true) {
     })
     events.ruler({points,length:marks.length===2?marks[0].distanceTo(marks[1]):0})
   }
+  function clearPrice(){
+    cancelAnimationFrame(hoverFrame)
+    hoverFrame=null
+    if(hovered)events.price(null)
+    hovered=null
+  }
+  function productAt(x,y){
+    if(!shopping || !planned() || !inApartment() || playing || paused || measuring)return
+    const r=canvas.getBoundingClientRect()
+    camera.updateMatrixWorld()
+    ray.setFromCamera(coords.set((x-r.left)/r.width*2-1,1-(y-r.top)/r.height*2),camera)
+    const targets=[]
+    home.root.traverseVisible(o=>{
+      if(o.isMesh && o.material.visible && o.material!==m.shade && (!o.material.transparent ||
+        o.parent.userData.product==='screen' || o.material.opacity>.2))targets.push(o)
+    })
+    const hit=ray.intersectObjects(targets,false)[0]
+    if(!hit)return
+    const zone=roomAt(hit.point.x,hit.point.z)?.id
+    if(hit.object.material===m.skirting && ['sala','quarto1','quarto2'].includes(zone))return `skirting-${zone}`
+    let o=hit.object
+    while(o && !o.userData.product)o=o.parent
+    const id=o?.userData.product
+    if(id==='ceramic' && ['cozinha','banheiro','corredor'].includes(zone))return `ceramic-${zone}`
+    return id==='floor'?`floor-${zone}`:id
+  }
   function travel(x,y) {
+    if(shopping){
+      const id=productAt(x,y)
+      clearPrice()
+      if(id && id!=='ceramic')return events.pick(id)
+    }
     const r=canvas.getBoundingClientRect()
     coords.set((x-r.left)/r.width*2-1,1-(y-r.top)/r.height*2)
     if(playing) {
@@ -544,8 +726,9 @@ export function createViewer(canvas, events, furnished=true) {
       if(seat || transition) return
     }
     ray.setFromCamera(coords,camera)
-    // Raycaster também visita filhos de grupos invisíveis.
-    const hits=ray.intersectObjects([...home.root.children.filter(o=>o.visible),exterior.lower,exterior.upper])
+    const visible=[]
+    home.root.traverseVisible(o=>{if(o.isMesh)visible.push(o)})
+    const hits=ray.intersectObjects([...visible,exterior.lower,exterior.upper])
     const hit=hits.find(h=>h.object.visible && h.object.material.visible && !h.object.material.transparent)
     if (!hit) return
     if(measuring) {
@@ -569,6 +752,7 @@ export function createViewer(canvas, events, furnished=true) {
   }
   function turn(dx,dy) {
     if(transition) return
+    if(dx || dy) preview=null
     if (outside()) {
       angle-=dx*.006
       elevation+=dy*.006
@@ -579,6 +763,7 @@ export function createViewer(canvas, events, furnished=true) {
     markMotion()
   }
   function magnify(factor) {
+    preview=null
     if (outside()) distance=clamp(distance*factor,active===gateView?6:11,active.study?24:36)
     else {
       zoom=clamp(zoom/factor,.68,2.3)
@@ -587,6 +772,7 @@ export function createViewer(canvas, events, furnished=true) {
     markMotion()
   }
   listen(canvas,'pointerdown',e=>{
+    clearPrice()
     if (e.button!==0 || paused || notebook) return
     if(locked) return interact()
     stopTour()
@@ -599,7 +785,17 @@ export function createViewer(canvas, events, furnished=true) {
   listen(canvas,'pointermove',e=>{
     if(locked) return
     const prev=pointers.get(e.pointerId)
-    if (!prev) return
+    if (!prev) {
+      if(shopping && !moving && e.pointerType!=='touch' && !pointers.size){
+        cancelAnimationFrame(hoverFrame)
+        hoverFrame=requestAnimationFrame(()=>{
+          const x=e.clientX,y=e.clientY,id=productAt(x,y)
+          if(id || hovered)events.price(id?{id,x,y}:null)
+          hovered=id
+        })
+      }
+      return
+    }
     const p=new T.Vector2(e.clientX,e.clientY)
     if (tap && tap.distanceTo(p)>5) tap=null
     if (pointers.size===1) turn(p.x-prev.x,p.y-prev.y)
@@ -615,6 +811,7 @@ export function createViewer(canvas, events, furnished=true) {
     pointers.delete(e.pointerId)
   })
   listen(canvas,'pointercancel',reset)
+  listen(canvas,'pointerleave',clearPrice)
   listen(document,'pointerlockchange',()=>{
     if(document.pointerLockElement===canvas) {
       if(!playing || notebook) return document.exitPointerLock()
@@ -656,48 +853,85 @@ export function createViewer(canvas, events, furnished=true) {
   listen(window,'keyup',e=>keys.delete(e.code))
   listen(window,'blur',reset)
   listen(window,'resize',resize)
+  const observer=new ResizeObserver(resize)
+  observer.observe(canvas)
   listen(canvas,'webglcontextlost',e=>{
     e.preventDefault()
     ready=false
     reset()
     events.error('O navegador perdeu a conexão com o 3D.')
   })
-  manager.onError=()=>{ failed=true; events.error('Um dos materiais não carregou.') }
+  manager.onError=()=>{
+    if(stop.signal.aborted) return
+    if(ready) {
+      if(playing) notify('Uma das imagens não carregou.')
+      return
+    }
+    failed=true
+    events.error('Um dos materiais não carregou.')
+  }
   manager.onLoad=()=>{
     if (stop.signal.aborted || failed) return
+    if (ready) return refresh()
     ready=true
     resize()
     relight()
-    events.ready()
   }
   const shortcut=()=>{
     const id=window.location.hash.slice(1)
     const detail=rooms.find(r=>r.detail?.id===id)
-    const item=Object.values(closeups).find(v=>v.id===id)
+    const item=Object.values(planned()?plannedCloseups:closeups).find(v=>v.id===id)
     if(item) select(roomAt(...item.eye),item)
     else if(detail) select(detail,true)
     else select([...views,stairView,streetView,...rooms].find(v=>v.id===id)??views[0])
   }
   listen(window,'hashchange',shortcut)
   shortcut()
+  prepareMaterials(scene)
   return {
     select,
     ruler,
     startPlay,endPlay,interact,secondary,toggleCrouch,toggleLight,useNotebook,showPhoto,
-    setFurnished(enabled){
-      furnished=enabled
-      showFurniture(enabled)
+    setFurnished(value){
+      const reframe=inApartment() && (planned() || value==='planejado') &&
+        preview===preset(active)
+      version=value
+      play=planned()?mixedPlay(reuse):realPlay
+      renderer.shadowMap.needsUpdate=true
+      if(reframe) {
+        select(active)
+        return false
+      }
+      if(preview?.playTarget) preview=null
+      showFurniture()
       destination=null
       ruler(false)
       let moved=false
-      if(enabled && inApartment()) {
-        const [x,z]=freeSpot(feet.x,feet.z)
+      if(value!=='nao' && inApartment()) {
+        const [x,z]=freeSpot(feet.x,feet.z,play.bounds)
         moved=x!==feet.x || z!==feet.z
         feet.set(x,floorAt(x,z,feet.y,obstacles()),z)
       }
-      renderer.shadowMap.needsUpdate=true
       refresh()
       return moved
+    },
+    shopping(enabled){
+      shopping=enabled
+      clearPrice()
+      resize()
+    },
+    reuse(value){
+      if(value===reuse)return
+      reuse=value
+      applyChoices?.(reuse)
+      if(!planned())return
+      play=mixedPlay(reuse)
+      if(!inApartment())return
+      reset()
+      bindInteractions()
+      showFurniture()
+      const [x,z]=freeSpot(feet.x,feet.z,play.bounds)
+      feet.set(x,floorAt(x,z,feet.y,obstacles()),z)
     },
     pose:()=>inApartment()?{x:feet.x,z:feet.z,yaw:camera.rotation.y}:null,
     tour(){
@@ -709,26 +943,44 @@ export function createViewer(canvas, events, furnished=true) {
       refresh()
     },
     setPause(v){paused=v; reset()},
-    setLight(h,l){hour=h; light=l; roomLights={}; relight()},
-    setQuality(mode){saveQuality(mode); quality=adaptiveQuality(mode); resize()},
+    setLight(h,l){
+      if(hour!==h) {
+        // O arraste pode produzir vários eventos por quadro. Atualize a sonda
+        // de seis faces dos vidros apenas ao estabilizar o horário.
+        changingTime=true
+        clearTimeout(lightTimer)
+        lightTimer=setTimeout(()=>{changingTime=false; relight()},180)
+        markMotion()
+      }
+      hour=h
+      light=l
+      roomLights={}
+      relight()
+    },
+    setQuality(mode){saveQuality(mode); quality=adaptiveQuality(mode); relight(); resize()},
     joystick(x,y){if(x||y) stopTour(); stick.set(x,y); destination=null; refresh()},
     save(){
-      if (!ready || paused) return
+      if (!ready || paused || compiling) return
       moving=false
-      resize()
-      pipeline.draw(scene,camera,null,0,1,renderProfile())
+      changingTime=false
+      lightDirty=true
+      draw()
       const a=document.createElement('a')
-      a.download=`santa-branca-${active.id}${inApartment()?(furniture.visible?'-com-moveis':'-sem-moveis'):''}.png`
+      a.download=`santa-branca-${active.id}${inApartment()?(planned()?'-planejado':furniture?.visible?'-com-moveis':'-sem-moveis'):''}.png`
       a.href=canvas.toDataURL('image/png')
       a.click()
     },
     dispose(){
       if(document.pointerLockElement===canvas) document.exitPointerLock()
       stop.abort()
+      if(idleBuild!=null) cancelIdleCallback(idleBuild)
+      observer.disconnect()
+      cancelAnimationFrame(hoverFrame)
       cancelAnimationFrame(frame)
       clearTimeout(stillTimer)
+      clearTimeout(lightTimer)
       clearTimeout(noticeTimer)
-      const resources=new Set(pictures)
+      const resources=new Set(pictures.values())
       scene.traverse(o=>{
         if (o.geometry) resources.add(o.geometry)
         if (o.isReflector) resources.add(o.getRenderTarget())

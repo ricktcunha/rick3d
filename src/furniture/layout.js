@@ -2,7 +2,7 @@ import { canStand, roomAt, stove } from '../plan.js'
 
 // Cada peça olha para +Z no referencial local. O centro, a largura e a
 // profundidade em metros servem à maquete, à planta e à circulação.
-function item(id,name,x,z,w,d,turn,notes) {
+export function item(id,name,x,z,w,d,turn,notes) {
   const [dx,dz]=turn%2?[d,w]:[w,d]
   return {id,name,x,z,w,d,turn,notes,room:roomAt(x,z).id,
     bounds:[x-dx/2,z-dz/2,x+dx/2,z+dz/2]}
@@ -70,9 +70,9 @@ closeups.vacuum={eye:[2.81,2.165],target:[2.265,.602,3.35],cameraHeight:1.01,zoo
 closeups.cleaning={eye:[4.84,7.74],target:[4.99,.756,9.214],cameraHeight:1.39,zoom:1.07}
 
 // Só reposiciona se o visitante da versão vazia estiver dentro de uma peça.
-export function freeSpot(x,z) {
+export function freeSpot(x,z,bounds=furnitureBounds) {
   const room=roomAt(x,z)
-  const free=(a,b)=>canStand(a,b,.155,furnitureBounds) && roomAt(a,b)===room
+  const free=(a,b)=>canStand(a,b,.155,bounds) && roomAt(a,b)===room
   if(free(x,z)) return [x,z]
   for(let i=1;i<=60;i++) {
     for(let k=0;k<48;k++) {

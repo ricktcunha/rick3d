@@ -15,6 +15,10 @@ button:focus-visible, input:focus-visible, .floor-link:focus-visible {outline:3p
 canvas,.fade,.loading,.drawing {position:absolute; inset:0; width:100%; height:100%}
 canvas {display:block; cursor:grab; touch-action:none; outline:0}
 canvas:active {cursor:grabbing}
+/* Evite recalcular o desfoque do 3D por trás de cada controle durante o passeio. */
+canvas.moving ~ :is(.stick,.glass),canvas.moving ~ * :is(.glass,.rail,.hud-panel) {backdrop-filter:none}
+canvas.moving ~ .glass,canvas.moving ~ * .glass {background-color:#fffef6f7}
+canvas.moving ~ * .rail {background-color:#16261fbd}
 .fade {background:linear-gradient(180deg,rgba(10,18,16,.36),transparent 19%,transparent 66%,rgba(7,14,12,.59)); pointer-events:none}
 h1,h2,h3,p {margin:0}
 svg.lucide {stroke-width:1.75; flex-shrink:0}
@@ -212,12 +216,15 @@ article input {accent-color:var(--green); width:18px; height:18px}
   .plan .drawing {padding:177px 0 102px}
   .comparison {top:calc(max(var(--edge),env(safe-area-inset-top)) + 115px)}
   .comparison button {height:31px; font-size:12px}
+  .comparison button:not(.icon) {padding:0 clamp(5px,2vw,10px)}
   .measure-label {top:calc(max(var(--edge),env(safe-area-inset-top)) + 115px)}
   .plan .caption {bottom:16px; left:0; right:0; text-align:center}
   .plan h2 {max-width:none; font-size:22px}
   .fade {background:linear-gradient(#0b170e52,transparent 24%,transparent 56%,#0f1714ac)}
 }
 @media(max-width:420px) {
+  .comparison button:not(.icon) svg {display:none}
+  .comparison button:not(.icon) {padding:0 6px}
   :root {--edge:13px}
   nav.glass {padding:3px}
   nav button {font-size:12px; gap:5px; padding:0 8px; height:35px}
@@ -226,6 +233,8 @@ article input {accent-color:var(--green); width:18px; height:18px}
   .caption .eyebrow {letter-spacing:.65px}
 }
 @media(max-width:365px) {
+  .comparison button {font-size:11px}
+  .comparison button:not(.icon) {padding:0 4px}
   nav button svg,.brand img,.measure-label small {display:none}
   .caption h2 {font-size:21px}
   .day {width:132px}

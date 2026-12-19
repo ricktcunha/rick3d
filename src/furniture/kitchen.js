@@ -21,7 +21,7 @@ function jar(p,m,x,y,z,body,h=.128,r=.036,lid=m.black) {
   cylinder(p,lid,x,y+h,z,r+.001,.016)
   cylinder(p,m.enamel,x,y+h*.5,z,r+.0007,h*.27)
 }
-export function fridge(p,m,{w,d}) {
+export function fridge(p,m,{w,d},brand='Panasonic') {
   feet(p,m.black,w-.16,d-.273,.065)
   box(p,m.graphite,0,.043,-.035,w-.099,.045,d-.16,.014)
   shade(p,m,0,0,1.06,.99)
@@ -81,7 +81,8 @@ export function fridge(p,m,{w,d}) {
   box(door,m.enamel,0,1.349,.317,.106,.234,.003,.001)
   for(let i=0;i<4;i++)box(door,m.steel,0,1.382-.014*i,.319,.033,.003,.002)
   ring(door,m.steel,0,1.309,.32,.008,.001)
-  label(door,'Panasonic',0,1.615,.308,.117,.028)
+  label(door,brand,0,1.615,.308,.117,.028)
+  if(brand!=='Panasonic')return
   for(const [x,y,h,mat] of [[-.138,1.379,.047,m.green],[.149,1.539,.099,m.leather],[.206,1.453,.077,m.honey]]) {
     const magnet=group(door,x,y,.31-.015*(x/.328)**2)
     magnet.rotation.set(0,.28*x,-.38*x)
@@ -92,7 +93,7 @@ export function fridge(p,m,{w,d}) {
     if(h>.05)for(let j=0;j<3;j++)box(magnet,m.steel,0,-h*.23-j*.005,.004,.033,.001,.001)
   }
 }
-function airFryer(p,m) {
+export function airFryer(p,m) {
   const g=group(p,-.363,0,-.061)
   shade(g,m,0,0,.46,.436)
   const black=surface(0x101014,{roughness:.17,metalness:.22,envMapIntensity:1.3})
@@ -142,7 +143,7 @@ function juicer(p,m) {
   box(g,m.red,.05,.127,.093,.029,.006,.003).rotation.y=.5
   rim(g,m.chrome,0,.173,0,.097)
 }
-function kettle(p,m) {
+export function kettle(p,m) {
   const g=group(p,.61,0,-.119)
   shade(g,m,0,0,.264,.286)
   cylinder(g,m.black,0,.018,0,.091,.036)
@@ -200,7 +201,7 @@ function cutter(p,m) {
   for(let j=-3;j<=3;j++)for(let k=-1;k<=1;k++)box(g,m.black,j*.016,.154,-.024+k*.015,.007,.002,.006)
 }
 function fruit(p,m,x,z,color,stretch) {
-  const peel=canvasMap((c,n)=>{
+  const peel=m.peel??=canvasMap((c,n)=>{
     c.fillStyle='#ccc';c.fillRect(0,0,n,n)
     let seed=3004
     const sample=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
@@ -215,11 +216,12 @@ function fruit(p,m,x,z,color,stretch) {
   cylinder(p,m.walnut,x,.077,z,.004,.007)
   oval(p,m.green,x+.006,.078,z,.016,.004,.009).rotation.z=.28
 }
-export function table(p,m,{w,d}) {
+export function table(p,m,{w,d},empty=false) {
   shade(p,m,0,0,w*1.31,.866)
   for(const s of [-1,1])for(const t of [-1,1])box(p,m.honey,s*(w/2-.043),.394,t*(d/2-.045),.048,.788,.048,.004)
   box(p,m.cross,0,.765,0,w-.054,.07,d-.046,.003)
   box(p,m.pine,0,.808,0,w,.034,d,.008)
+  if(empty)return
   const top=group(p,0,.825,0)
   airFryer(top,m)
   juicer(top,m)
@@ -309,7 +311,7 @@ function burner(p,m,r) {
       [0,.052,.054],[.016,.052,.095],[.019,.045,.108],[.019,.005,.108])
   }
 }
-function oven(p,m,w) {
+export function oven(p,m,w) {
   box(p,m.steel,0,.137,.257,w-.006,.15,.037,.008)
   box(p,m.ink,0,.225,.264,w-.024,.024,.029)
   box(p,m.black,0,.475,.243,w-.028,.478,.036,.006)

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { box, cylinder, group, mesh, plane } from './materials.js'
 import { basin as lavatory, counter, height, laundry, shaft, shower, sink, toilet } from './plan.js'
+import { part } from './furniture/product.js'
 
 function tube(parent,material,path,r) {
   const curve = new T.CatmullRomCurve3(path.map(p=>new T.Vector3(...p)))
@@ -46,6 +47,7 @@ function basin(p,m,x,y,z,w,d,h,wall,steel=false) {
   cylinder(p,m.rubber,x,y-h+.027,z,.022,.003)
   cylinder(p,m.chrome,x,y-h+.029,z,.013,.003)
   if(steel) {
+    p=part(p,'drain')
     const base=y-h
     cylinder(p,m.chrome,x,base-.013,z,.045,.028)
     cylinder(p,m.enamel,x,base-.058,z,.025,.086)
@@ -85,9 +87,9 @@ function kitchenTap(p,m) {
   cylinder(g,m.iron,-.249,.112,0,.01,.002)
 }
 
-function countertop(p,m) {
+export function countertop(p,m,dimensions=counter) {
   // A prumada fica depois do espaço do fogão, fora do granito.
-  const {x,z,w,d,top}=counter
+  const {x,z,w,d,top}=dimensions
   const wet=top-.019
   const slab=new T.Shape()
   slab.moveTo(x,-z)
@@ -123,31 +125,33 @@ function countertop(p,m) {
   edge(x+w/2,z+.011,w,.022,.019)
   edge(x+w/2,z+d-.011,w,.022,.019)
   edge(x+w-.011,z+d/2,.022,d,.078)
-  box(p,m.tile,shaft.x+shaft.w/2,height/2,shaft.z+shaft.d/2,shaft.w,height,shaft.d)
   for(const index of [.16,d-.16]) {
     box(p,m.iron,x+w-.234,wet-.054,z+index,.465,.056,.034,.002)
     box(p,m.iron,x+w-.012,wet-.099,z+index,.024,.143,.034)
   }
-  basin(p,m,sink.x,wet-.004,sink.z,sink.w,sink.d,.13,x+w,true)
-  kitchenTap(p,m)
+  basin(part(p,'basin'),m,sink.x,wet-.004,sink.z,sink.w,sink.d,.13,x+w,true)
+  kitchenTap(part(p,'tap'),m)
 }
 
 function kitchen(p,m) {
-  countertop(p,m)
-  const tank=group(p,laundry.x+laundry.w,0,laundry.z+laundry.d/2)
+  const original=group(p)
+  original.name='bancada-e-tanque'
+  countertop(original,m)
+  box(p,m.tile,shaft.x+shaft.w/2,height/2,shaft.z+shaft.d/2,shaft.w,height,shaft.d)
+  const tank=group(original,laundry.x+laundry.w,0,laundry.z+laundry.d/2)
   basin(tank,m,-.231,.836,0,.462,laundry.d,.243,0)
   box(tank,m.enamel,-.493,.81,0,.113,.05,laundry.d-.018,.012)
   for(let i=0;i<5;i++) box(tank,m.enamel,-.457-i*.019,.835,0,.01,.009,.45,.004)
   tap(tank,m,0,1.105,0)
   for(const [x,y] of [[5.39,1.045],[5.50,.884]])
-    cylinder(p,m.chrome,x,y,6.635,.019,.025).rotation.x=Math.PI/2
+    cylinder(original,m.chrome,x,y,6.635,.019,.025).rotation.x=Math.PI/2
   cylinder(p,m.chrome,6.232,2.01,8.925,.031,.026).rotation.z=Math.PI/2
-  drain(p,m,5.53,6.83)
+  drain(original,m,5.53,6.83)
   for (const z of [6.635,9.315]) box(p,m.enamel,5.29,2.67,z,1.91,.062,.052,.008)
   box(p,m.enamel,6.215,2.67,7.975,.058,.062,2.65,.008)
 }
 function bathroom(p,m) {
-  const wc=group(p,toilet.x+.24,shower.dry,toilet.z+toilet.d/2)
+  const wc=part(p,'toilet',toilet.x+.24,shower.dry,toilet.z+toilet.d/2)
   const body = new T.LatheGeometry([
     [.125,0],[.132,.04],[.102,.18],[.151,.235],[.178,.31],
     [.179,.38],[.172,.39],[.132,.39],[.122,.32],[.049,.222],[0,.22],
@@ -163,8 +167,8 @@ function bathroom(p,m) {
   cylinder(wc,m.chrome,.31,.795,0,.026,.01)
   plane(wc,m.shade,0,.003,0,.61,.45,0,-Math.PI/2)
   const {x,z,w,d}=lavatory
-  basin(p,m,x+w/2,.843+shower.dry,z+d/2,w,d,.157,x+w)
-  tap(p,m,x+w,1.14+shower.dry,z+d/2)
+  basin(part(p,'lavatory'),m,x+w/2,.843+shower.dry,z+d/2,w,d,.157,x+w)
+  tap(part(p,'bathTap'),m,x+w,1.14+shower.dry,z+d/2)
   const bath=group(p,0,shower.floor,shower.depth/2)
   // A foto da entrega mostra só as esperas. O lado acompanha o WC desta unidade.
   drain(bath,m,1.047,-.24)

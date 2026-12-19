@@ -122,7 +122,7 @@ const composite = `
   uniform vec2 tileRepeat;
   uniform sampler2D roughnessMap, normalMap, floorShade;
   uniform float finish;
-  uniform bool porcelain;
+  uniform bool porcelain, laminate;
   uniform float crop, blur, mirrorWeight;
   float depth(vec2 uv){return range.x/(range.y-texture2D(zBuffer,uv).x);}
   float ghost(vec2 p, float size){
@@ -151,6 +151,7 @@ const composite = `
     vec4 indirect=vec4(0.);
     float weights=0.;
     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+      if(sharpness>0. && x!=0 && y!=0) continue;
       vec2 pt=uv+vec2(float(x),float(y))*pixel*1.7;
       float w=1./(1.+abs(depth(pt)-z)*90.);
       indirect+=texture2D(occlusion,pt)*w;
@@ -185,12 +186,13 @@ const composite = `
     // A máscara reserva o valor máximo para os pontos fora do contorno.
     float contact=textureLod(floorShade,floorUV,0.).r;
     onFloor=onFloor && contact<.5;
-    if(onFloor && porcelain){
+    bool wood=laminate && (world.z>=9.405 || (world.z<6.47 && world.x>1.15));
+    if(onFloor && porcelain && !wood){
       vec2 id=floor(tile);
       variation=fract(52.982*fract(dot(id,vec2(.06711,.00584))))-.5;
       c*=1.+vec3(.054,.048,.042)*variation;
     }
-    if(mirrorWeight>0. && onFloor){
+    if(mirrorWeight>0. && onFloor && !wood){
       float rough=textureGrad(roughnessMap,tile,dx,dy).g*finish+.024*variation;
       vec2 slope=textureGrad(normalMap,tile,dx,dy).rg*2.-1.;
       float grazing=1.-clamp((eye[3].y-floorLevel)/(z*length(ray)),0.,1.);
@@ -201,6 +203,8 @@ const composite = `
     }
     if(onFloor) c*=1.-contact;
     indirect/=weights;
+    // Suavize a granulação das sombras de contato com poucas amostras.
+    if(sharpness>0.) indirect.a*=.78;
     // Allow some fill in deep shadows, tapering off on sunlit surfaces.
     vec3 receiver=sqrt(max(c,vec3(0.))) / (1. + c);
     c=c*(1.-indirect.a)+receiver*indirect.rgb;
@@ -228,21 +232,27 @@ const composite = `
     #include <colorspace_fragment>
   }`
 
-export function createLighting(renderer, { floor, floorShade, bounce }) {
-  const renderRoom = roomRenderer(renderer)
+export function createLighting(renderer, { floor, floorShade, bounce, exterior }) {
+  const renderRoom = roomRenderer(renderer, exterior)
   const hdr = renderer.extensions.has('EXT_color_buffer_float')
-  const frame = new T.WebGLRenderTarget(1, 1, {
+  const frameOptions = {
     type: hdr ? T.HalfFloatType : T.UnsignedByteType,
     colorSpace: hdr ? T.LinearSRGBColorSpace : T.SRGBColorSpace,
-    depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
+  }
+  // Alternar entre o passeio e a foto não deve destruir e recriar os
+  // buffers de cor, profundidade e MSAA a cada pausa do mouse.
+  const targets = () => ({
+    frame: new T.WebGLRenderTarget(1, 1, {
+      ...frameOptions, depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
+    }),
+    ao: new T.WebGLRenderTarget(1, 1, { depthBuffer: false }),
   })
-  const ao = new T.WebGLRenderTarget(1, 1, { depthBuffer: false })
+  const still = targets(), motion = targets()
   const glow = new T.WebGLRenderTarget(1, 1, {
     depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter,
   })
   const reflection = new T.WebGLRenderTarget(1, 1, {
-    type: frame.texture.type,
-    colorSpace: frame.texture.colorSpace,
+    ...frameOptions,
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
   })
@@ -255,6 +265,12 @@ export function createLighting(renderer, { floor, floorShade, bounce }) {
   floor.geometry.computeBoundingBox()
   const bounds = floor.geometry.boundingBox
   const { width, height } = floor.userData.dimensions
+  // Na proposta com laminado, só cozinha e corredor refletem no plano principal.
+  // O eixo Y local aponta para os fundos do apartamento (-Z no mundo).
+  const tiles = [
+    new T.Box3(new T.Vector3(1.075-width/2,height/2-9.405,0),new T.Vector3(width/2,height/2-6.47,0)),
+    new T.Box3(new T.Vector3(-width/2,height/2-7.53,0),new T.Vector3(1.15-width/2,height/2-2.5,0)),
+  ]
   const { roughnessMap, normalMap, roughness } = floor.material
   const uniforms = {
     reflection: { value: reflection.texture },
@@ -271,6 +287,7 @@ export function createLighting(renderer, { floor, floorShade, bounce }) {
     normalMap: { value: normalMap },
     finish: { value: roughness },
     porcelain: { value: false },
+    laminate: { value: false },
     blur: { value: 0 },
     mirrorWeight: { value: 0 },
     rays: { value: 24 },
@@ -278,9 +295,9 @@ export function createLighting(renderer, { floor, floorShade, bounce }) {
     pixel: { value: new T.Vector2() },
     lens: { value: new T.Vector2() },
     range: { value: new T.Vector2() },
-    zBuffer: { value: frame.depthTexture },
-    frame: { value: frame.texture },
-    occlusion: { value: ao.texture },
+    zBuffer: { value: null },
+    frame: { value: null },
+    occlusion: { value: null },
     highlights: { value: glow.texture },
     glowLevel: { value: -1 },
     sharpness: { value: 0 },
@@ -298,12 +315,24 @@ export function createLighting(renderer, { floor, floorShade, bounce }) {
   quad.frustumCulled = false
   const screen = new T.OrthographicCamera()
   return {
-    draw(scene, camera, target = null, face = 0, overscan = 1, profile = profiles.high, scale = 1) {
+    addGroup: renderRoom.addGroup,
+    compile(group, camera, scene) {
+      // Os materiais da casa são usados primeiro no alvo HDR linear.
+      const previous = renderer.getRenderTarget()
+      renderer.setRenderTarget(still.frame)
+      try {
+        return renderer.compileAsync(group, camera, scene)
+      } finally {
+        renderer.setRenderTarget(previous)
+      }
+    },
+    draw(scene, camera, target = null, face = 0, overscan = 1, profile = profiles.high, scale = 1, inside = false) {
       if (target?.isWebGLCubeRenderTarget) profile = profiles.ultra
       const w = Math.round((target?.width ?? renderer.domElement.width) * overscan * scale)
       const h = Math.round((target?.height ?? renderer.domElement.height) * overscan * scale)
       uniforms.sharpness.value = (1 - scale) * 1.8
       if (!w || !h) return
+      const { frame, ao } = scale < 1 ? motion : still
       const samples = Math.min(profile.samples, renderer.capabilities.maxSamples)
       if (samples !== frame.samples) {
         frame.dispose()
@@ -311,6 +340,9 @@ export function createLighting(renderer, { floor, floorShade, bounce }) {
       }
       frame.setSize(w, h)
       ao.setSize(Math.ceil(w * profile.ao), Math.ceil(h * profile.ao))
+      uniforms.frame.value = frame.texture
+      uniforms.zBuffer.value = frame.depthTexture
+      uniforms.occlusion.value = ao.texture
       uniforms.aoSize.value.set(ao.width, ao.height)
       uniforms.rays.value = profile.rays
       const { near, far, projectionMatrix } = camera
@@ -319,7 +351,7 @@ export function createLighting(renderer, { floor, floorShade, bounce }) {
       uniforms.pixel.value.set(1 / w, 1 / h)
       uniforms.crop.value = 1 / overscan
       renderer.setRenderTarget(frame)
-      renderRoom(scene, camera, false, scale < 1 || !profile.mirror)
+      renderRoom(scene, camera, false, scale < 1 || !profile.mirror, inside)
       // A panorama has no single optical axis. Keep the atmospheric glow
       // but omit camera-dependent lens ghosts across the six face boundaries.
       const day = scene.userData.daylight
@@ -344,10 +376,13 @@ export function createLighting(renderer, { floor, floorShade, bounce }) {
       if (visible) uniforms.floorInverse.value.copy(floor.matrixWorld).invert()
       uniforms.mirrorWeight.value = 0
       uniforms.porcelain.value = floor.material.roughnessMap === roughnessMap
+      uniforms.laminate.value = !!floor.userData.laminate
       if (visible && profile.mirror && uniforms.porcelain.value) {
         localEye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(uniforms.floorInverse.value)
         clip.multiplyMatrices(projectionMatrix, camera.matrixWorldInverse).multiply(floor.matrixWorld)
-        if (localEye.z > 0 && frustum.setFromProjectionMatrix(clip).intersectsBox(bounds)) {
+        frustum.setFromProjectionMatrix(clip)
+        const visibleTile = uniforms.laminate.value ? tiles.some(box=>frustum.intersectsBox(box)) : frustum.intersectsBox(bounds)
+        if (localEye.z > 0 && visibleTile) {
           localEye.z = 0
           uniforms.mirrorWeight.value = 1 - T.MathUtils.smoothstep(bounds.distanceToPoint(localEye), 0.4, 3)
         }
@@ -389,9 +424,11 @@ export function createLighting(renderer, { floor, floorShade, bounce }) {
     },
     dispose() {
       renderRoom.dispose()
-      frame.dispose()
+      still.frame.dispose()
+      motion.frame.dispose()
       reflection.dispose()
-      ao.dispose()
+      still.ao.dispose()
+      motion.ao.dispose()
       glow.dispose()
       quad.geometry.dispose()
       shadow.dispose()

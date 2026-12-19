@@ -1,9 +1,11 @@
+import { assetUrl } from './assets.js'
+
 export const photos=[
   {title:'Costa Verde',url:'/vistas/ap-tela-praia.webp'},
   {title:'Serra da Mantiqueira',url:'/vistas/ap-tela-serra.webp'},
   {title:'Aurora boreal',url:'/vistas/ap-tela-aurora.webp'},
   {title:'Tóquio à noite',url:'/vistas/ap-tela-cidade.webp'},
-]
+].map(photo=>({...photo,url:assetUrl(photo.url)}))
 
 export const initialScreens={tv:0,laptop:2,monitor:3}
 export function nextPhoto(current,step=1) {

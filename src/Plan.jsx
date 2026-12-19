@@ -1,6 +1,7 @@
 import React from 'react'
 import { basin, bounds, counter, laundry, outline, rooms, shaft, shower, sink, toilet, walls } from './plan.js'
 import { layout } from './furniture/layout.js'
+import { mixedLayout } from './furniture/plannedLayout.js'
 
 function Dimension({x,z,end,vertical=false}) {
   const length=end-(vertical?z:x)
@@ -10,30 +11,37 @@ function Dimension({x,z,end,vertical=false}) {
   </g>
 }
 
-function Furniture() {
+function Furniture({planned,reuse}) {
   return <g stroke="#736852" strokeWidth=".016" fill="#dac6aa">
-    {layout.map(({id,x,z,w,d,turn,name})=>{
+    {(planned?mixedLayout(reuse):layout).map(({id,x,z,w,d,turn,name})=>{
+      const designed=planned&&!reuse.includes(id)
       const a=-w/2,b=-d/2
-      const circle=['coat','fan','ball','chair'].includes(id)
+      const circle=['coat','fan','ball','chair','side'].includes(id)
       return <g key={id} transform={`translate(${x} ${z}) rotate(${-90*turn})`}>
         <title>{name}</title>
         {circle?<circle r={w/2} fill="#acb7ac"/>:
-          <rect x={a} y={b} width={w} height={d} rx=".046" fill={id==='rug'?'#ede5d9':id==='sofa'?'#89948f':undefined}/>}
+          <rect x={a} y={b} width={w} height={d} rx={designed&&id==='table'?'.22':'.046'}
+            fill={id==='rug'?'#ede5d9':id==='sofa'||id==='bench'?'#89948f':id==='screen'?'#476360':undefined}/>}
         {id==='bed'&&<>
           <rect x={a+.04} y={b+.05} width={w-.08} height=".39" rx=".07" fill="#fffefa"/>
-          <path d="M-.46 -.35h.92M-.46 .51h.92"/>
+          <path d={`M${a} -.35h${w}M${a} .51h${w}`}/>
+          {designed && <path d="M0 -.89v.39"/>}
         </>}
-        {id==='sofa'&&<path fill="none" d="M-.75 -.55v1.1M.75 -.55v1.1M0 -.55v1.1M-.75 -.24h1.5"/>}
-        {id==='rack'&&<path d="M-.69 -.06h.96" strokeWidth=".045"/>}
+        {id==='sofa'&&<path fill="none" d={`M-.75 ${b}v${d}M.75 ${b}v${d}M0 ${b}v${d}M-.75 -.24h1.5`}/>}
+        {id==='rack'&&<path d={planned&&!reuse.includes('tv')?'M-.54 -.06h1.22':'M-.69 -.06h.96'} strokeWidth=".045"/>}
+        {id==='nightLeft'&&!reuse.includes('fan')&&<circle r=".14" fill="#fcfaf2"/>}
         {id==='desk'&&<><path d="M-.33 -.21h.66" strokeWidth=".055"/><rect x="-.18" y="-.06" width=".36" height=".25" fill="#f6f2ea"/></>}
-        {id==='wardrobe'&&<path d="M-.55 -.24L.55 .24M-.55 .24L.55 -.24"/>}
+        {id==='wardrobe'&&<path d={designed?'M-.35 -.28v.56M.35 -.28v.56M-1 .23h2':'M-.55 -.24L.55 .24M-.55 .24L.55 -.24'}/>}
+        {id==='washer'&&<><rect x="-.28" y="-.3" width=".56" height=".6" fill="#f8f7ef"/><path d="M-.2 .26h.4" strokeWidth=".046"/></>}
+        {id.startsWith('dining')&&<rect x="-.204" y="-.23" width=".408" height=".394" rx=".102" fill="#f3ede1"/>}
         {id==='cooker'&&<>
           {[-.123,.123].map(a=>[-.167,.066].map(b=><circle key={`${a},${b}`} cx={a} cy={b} r=".086" fill="#fffcf5"/>))}
           {[-2,-1,0,1,2].map(i=><circle key={i} cx={i*.091} cy=".232" r=".021" fill="#35423c"/>)}
         </>}
         {id==='cart'&&<circle r=".134" fill="#89948f"/>}
         {id==='fridge'&&<path d="M-.32 .28h.64M-.28 .33h.19" strokeWidth=".025"/>}
-        {id==='table'&&<>
+        {id==='table'&&planned&&[-.32,.32].map(x=><circle key={x} cx={x} r=".135" fill="#fffefa"/>)}
+        {id==='table'&&!planned&&<>
           <rect x="-.55" y="-.173" width=".31" height=".35" rx=".059" fill="#89948f"/>
           <circle cy=".027" r=".104" fill="#fffcf5"/>
           <circle cx=".494" cy=".062" r=".067"/>
@@ -41,12 +49,12 @@ function Furniture() {
         {id==='cases'&&[-.26,0,.26].map(a=><ellipse key={a} cx={a} cy={a?-.1:.11} rx=".163" ry=".09" fill="#89948f"/>)}
       </g>
     })}
-    <path d="M1.08 .21H.8M1.07 5.6v.74" strokeWidth=".032"/>
+    <path d={planned?'M1.08 .21H.8':'M1.08 .21H.8M1.07 5.6v.74'} strokeWidth=".032"/>
     <rect x=".708" y=".131" width=".189" height=".158" rx=".018"/>
   </g>
 }
 
-export function Plan({select,pose,furnished}) {
+export function Plan({select,pose,furnished,planned,reuse=[]}) {
   return (
     <div className="drawing">
       <svg viewBox="-.88 -.86 8.04 14.32" role="group" aria-label="Planta do último andar, apartamento à direita visto da rua">
@@ -64,20 +72,21 @@ export function Plan({select,pose,furnished}) {
           <rect width="1.2" height="2.5"/>
           <path d="M1 6.62H6.25V9.33H1.35V7.53H1Z"/>
         </g>
+        {planned && <path d="M1.35 0H4.2V3.54H1.15V2.65H1.35ZM1.15 3.69H4.2V6.47H1.15ZM1.35 9.41H4.2V12.23H1.35Z" fill="#eedcc4"/>}
         <g stroke="#a09787" strokeWidth=".017" fill="#fffcf5">
-          <rect x={counter.x} y={counter.z} width={counter.w} height={counter.d}/>
-          <rect x={sink.x-sink.w/2} y={sink.z-sink.d/2} width={sink.w} height={sink.d} rx=".06"/>
+          {!planned && <rect x={counter.x} y={counter.z} width={counter.w} height={counter.d}/>}
           <rect x={shaft.x} y={shaft.z} width={shaft.w} height={shaft.d} fill="#cbc8bf"/>
-          <rect x={laundry.x} y={laundry.z} width={laundry.w} height={laundry.d} rx=".05"/>
-          <path d="M5.78 6.67v.45m.03 0v-.45m.03 0v.45"/>
-          <rect x={basin.x} y={basin.z} width={basin.w} height={basin.d} rx=".065"/>
+          {!planned && <><rect x={laundry.x} y={laundry.z} width={laundry.w} height={laundry.d} rx=".05"/>
+          <path d="M5.78 6.67v.45m.03 0v-.45m.03 0v.45"/></>}
           <ellipse cx={toilet.x+.24} cy={toilet.z+toilet.d/2} rx=".24" ry=".18"/>
           <rect x=".995" y={toilet.z} width=".2" height={toilet.d} rx=".03"/>
           <rect width="1.2" height={shower.depth} fill="#dae9ea"/>
           <circle cx="1.047" cy=".16" r=".059"/>
           <path d="M1.2 .21h-.08M1.2 .4h-.08" strokeWidth=".035"/>
+          {furnished && <Furniture planned={planned} reuse={reuse}/>}
+          <rect x={sink.x-sink.w/2} y={sink.z-sink.d/2} width={sink.w} height={sink.d} rx=".06"/>
+          <rect x={basin.x} y={basin.z} width={basin.w} height={basin.d} rx=".065"/>
         </g>
-        {furnished && <Furniture/>}
         <Dimension x={1.15} z={furnished?5.35:4.24} end={4.2}/>
         <Dimension x={1.35} z={furnished?9.72:9.02} end={6.25}/>
         {rooms.map(room => {

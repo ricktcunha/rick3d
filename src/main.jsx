@@ -3,17 +3,24 @@ import { createRoot } from 'react-dom/client'
 import { Building2, DoorOpen, Scan, Camera, ChevronLeft, ChevronRight, CircleHelp,
   Maximize, Minimize, SlidersHorizontal, Sun, Moon, Sunset, Lightbulb, LightbulbOff,
   X, ArrowUpRight, Move3d, Footprints, MousePointer2, MoveHorizontal, Play, Pause, Ruler, RotateCcw, Sofa, List,
-  Gamepad2, House, LogOut, ArrowDownToLine, ArrowUpFromLine, Hand } from 'lucide-react'
+  Gamepad2, House, LogOut, ArrowDownToLine, ArrowUpFromLine, Hand, Sparkles, Calculator } from 'lucide-react'
 import '@fontsource-variable/inter'
+import { assetUrl } from './assets.js'
 import { rooms } from './plan.js'
 import { closeups, inventory } from './furniture/layout.js'
+import { plannedCloseups, mixedInventory } from './furniture/plannedLayout.js'
+import { savedBudget, storageKey } from './budget.js'
+import { Budget } from './Budget.jsx'
 import { stairView, streetView } from './path.js'
 import { front, useDrawing } from './front.js'
 import { savedQuality, profiles } from './visualizacao/quality.js'
 import { Plan } from './Plan.jsx'
 import { createViewer, views } from './viewer.js'
 import './style.css'
-import { MacBook } from './MacBook.jsx'
+
+const MacBook=React.lazy(()=>import('./MacBook.jsx').then(module=>({default:module.MacBook})))
+const versions=[['nao','Sem móveis'],['sim','Meus móveis',Sofa],['planejado','Planejado',Sparkles]]
+const thumbnail=(v,version)=>assetUrl(`/vistas/${v.id}${v.area?{nao:'',sim:'-com',planejado:'-planejado'}[version]:''}.webp`)
 
 const modes=[['outside','Prédio',Building2],['street','Rua',Footprints],['inside','Apartamento',DoorOpen],['plan','Planta',Scan]]
 const tips={
@@ -76,7 +83,9 @@ function PlayHUD({viewer,game,room,hour}) {
   const PostureIcon=seated || crouched?ArrowUpFromLine:ArrowDownToLine
   const Lamp=lit?Lightbulb:LightbulbOff
   return <>
-    <MacBook viewer={viewer} game={game} time={clock(hour)}/>
+    <React.Suspense fallback={null}>
+      <MacBook viewer={viewer} game={game} time={clock(hour)}/>
+    </React.Suspense>
     {!game.notebook && <div className="play-hud">
     <div className="play-room hud-panel"><House size={18}/><strong>{room.name}</strong><span>{clock(hour)}</span></div>
     <button className="play-exit hud-panel" onClick={()=>viewer.current.endPlay()}>
@@ -129,16 +138,23 @@ function Measure({value,close}) {
 const furnitureMenu='Móveis e medidas'
 function savedFurnishing() {
   const param=new URLSearchParams(window.location.search).get('moveis')
-  if(param==='sim'||param==='nao') return param==='sim'
-  try {return localStorage.getItem('casa:moveis')!=='nao'} catch {return true}
+  const valid=value=>versions.some(([id])=>id===value)
+  if(valid(param)) return param
+  try {
+    const saved=localStorage.getItem('casa:moveis')
+    if(valid(saved)) return saved
+  } catch { /* armazenamento opcional */ }
+  return 'sim'
 }
 
-function Inventory({inspect}) {
+function Inventory({inspect,planned,reuse}) {
+  const pieces=planned?mixedInventory(reuse):inventory
   const cm=v=>Math.round(v*100)
   return <div className="inventory">
     <p>Medidas aproximadas em centímetros, largura × profundidade. Selecione uma peça para ver como fica no apê.</p>
+    {planned && <p>Planejado · Proposta de mobiliário. Confira os vãos e as instalações antes de comprar.</p>}
     {rooms.map(room=>{
-      const items=inventory.filter(o=>o.room===room.id)
+      const items=pieces.filter(o=>o.room===room.id)
       if(!items.length) return null
       return <section key={room.id}>
         <h4>{room.name}</h4>
@@ -164,9 +180,14 @@ function App() {
   const [menu,setMenu]=useState('')
   const [quality,setQuality]=useState(savedQuality)
   const [full,setFull]=useState(false)
-  const [furnished,setFurnished]=useState(savedFurnishing)
+  const [version,setVersion]=useState(savedFurnishing)
+  const planned=version==='planejado'
+  const [choice,setChoice]=useState(savedBudget)
+  const [budget,setBudget]=useState(false)
+  const costEvents=useRef({})
   const [adjusted,setAdjusted]=useState(false)
   const [game,setGame]=useState(null)
+  const shopping=budget && planned && !!current.area && !game && !plan
   const [lit,setLit]=useState(false)
   const [hour,setHour]=useState(15)
   const outside=!!current.orbit
@@ -179,7 +200,8 @@ function App() {
       viewer.current=createViewer(canvas.current,{
         ready:()=>setReady(true), error:setError, ruler:setMeasure, tour:setTour, play:setGame, roomLight:setLit, hour:setHour,
         view:v=>{setCurrent(v); if(v.area) setRoom(v)},
-      },furnished)
+        price:hit=>costEvents.current.price?.(hit),pick:id=>costEvents.current.pick?.(id),
+      },version,choice.reuse)
     } catch(e) {
       console.error(e)
       setError('Não foi possível iniciar o 3D. Verifique se o WebGL 2 está ativado.')
@@ -191,6 +213,13 @@ function App() {
       document.removeEventListener('fullscreenchange',sync)
     }
   },[])
+  useEffect(()=>{
+    viewer.current?.reuse(choice.reuse)
+    try {localStorage.setItem(storageKey,JSON.stringify(choice))} catch { /* armazenamento opcional */ }
+  },[choice])
+  useEffect(()=>{
+    if(!current.area)setBudget(false)
+  },[current])
   useEffect(()=>{
     viewer.current?.setPause(plan||!!menu)
     if (menu) modal.current.showModal()
@@ -204,23 +233,22 @@ function App() {
     const timer=setTimeout(()=>setAdjusted(false),3400)
     return ()=>clearTimeout(timer)
   },[adjusted])
-  function compare(enabled) {
-    if(enabled===furnished)return
-    setAdjusted(viewer.current.setFurnished(enabled))
+  function compare(value) {
+    if(value===version)return
+    setAdjusted(viewer.current.setFurnished(value))
     if(plan)setPose(viewer.current.pose())
-    setFurnished(enabled)
-    const value=enabled?'sim':'nao'
+    setVersion(value)
     try {localStorage.setItem('casa:moveis',value)} catch { /* armazenamento opcional */ }
     const url=new URL(window.location.href)
     url.searchParams.set('moveis',value)
     history.replaceState(null,'',url)
   }
   function inspect(room,item) {
-    compare(true)
+    if(version==='nao') compare('sim')
     setAdjusted(false)
     setMenu('')
     setPlan(false)
-    const focus=closeups[item.id]??['rack','sink','shower'].includes(item.id)
+    const focus=(planned&&!(item.id==='fan'&&choice.reuse.includes('fan'))?plannedCloseups:closeups)[item.id]??['rack','sink','shower'].includes(item.id)
     viewer.current.select(room,focus)
   }
   function select(view) {
@@ -230,12 +258,13 @@ function App() {
   function advance(step) {
     select(slides[(slides.indexOf(current)+step+slides.length)%slides.length])
   }
-  return <main className={game?'playing':plan?'plan':measure?'measuring':''}>
+  return <main className={shopping?'shopping':game?'playing':plan?'plan':measure?'measuring':''}>
     <canvas ref={canvas} tabIndex={0} aria-label="Passeio pelo residencial em 3D"/>
     {!plan && <div className="fade"/>}
-    {ready && !outside && !plan && !game?.notebook && <Joystick viewer={viewer}/>}
-    {game?<PlayHUD viewer={viewer} game={game} room={current} hour={hour}/>:<>
-    {plan && <Plan select={select} pose={pose} furnished={furnished}/>}
+    {ready && !outside && !plan && !shopping && !game?.notebook && <Joystick viewer={viewer}/>}
+    {shopping?<Budget viewer={viewer} events={costEvents} current={current} choice={choice} setChoice={setChoice} close={()=>setBudget(false)}/>:
+    game?<PlayHUD viewer={viewer} game={game} room={current} hour={hour}/>:<>
+    {plan && <Plan select={select} pose={pose} furnished={version!=='nao'} planned={planned} reuse={choice.reuse}/>}
     <header>
       <div className="brand">
         <img src="/casa.svg" alt="" width="43" height="43"/>
@@ -261,9 +290,14 @@ function App() {
     </header>
     {ready && (plan || mode==='inside') && <div className="comparison">
       <div className="glass" role="group" aria-label="Mobília do apartamento">
-        <button aria-pressed={!furnished} onClick={()=>compare(false)}>Sem móveis</button>
-        <button aria-pressed={furnished} onClick={()=>compare(true)}><Sofa size={16}/>Com móveis</button>
+        {versions.map(([id,name,Icon])=><button key={id} aria-pressed={version===id} onClick={()=>compare(id)}>
+          {Icon && <Icon size={16}/>}{name}
+        </button>)}
         <IconButton label={furnitureMenu} icon={List} onClick={()=>setMenu(furnitureMenu)}/>
+        {planned&&<button className="cost-entry" onClick={()=>{
+          if(plan)select(room)
+          setBudget(true)
+        }}><Calculator size={16}/>Orçamento</button>}
       </div>
       {adjusted && <small role="status">A câmera foi para o espaço livre mais próximo.</small>}
     </div>}
@@ -277,7 +311,7 @@ function App() {
           <a className="enter" href={front.firstFlight<0?'?escada=foto#escada':'./#escada'}>Ver subida à {front.firstFlight<0?'direita':'esquerda'} <ArrowUpRight size={15}/></a>
           :<p>{tips[current.id]||'Chegando ao apê'}</p>:
         <p>{current.area} m²{current.detail && <> · <button className="enter" onClick={()=>viewer.current.select(current,true)}>
-          {current.detail.name} <ArrowUpRight size={15}/></button></>}</p>}
+          {planned && current.detail.id==='piso'?'Ver o laminado':current.detail.name} <ArrowUpRight size={15}/></button></>}</p>}
     </div>
     <Lighting viewer={viewer} inside={!!current.area} isOn={lit} hour={hour} setHour={setHour}/>
     {!plan && <>
@@ -305,7 +339,7 @@ function App() {
           <IconButton icon={ChevronLeft} label="Vista anterior" onClick={()=>advance(-1)}/>
           <div className="strip">
             {slides.map(v=><button key={v.id} onClick={()=>select(v)} ref={v===current?selectedThumb:null}
-              className="thumb" aria-pressed={current===v} style={{backgroundImage:`url(/vistas/${v.id}${furnished && v.area?'-com':''}.webp)`}}>
+              className="thumb" aria-pressed={current===v} style={{backgroundImage:`url(${thumbnail(v,version)})`}}>
               <span>{v.name}</span>
             </button>)}
           </div>
@@ -323,7 +357,7 @@ function App() {
     <dialog ref={modal} onCancel={()=>setMenu('')} onClick={e=>{if(e.target===modal.current)setMenu('')}}>
       <article>
         <div className="dialog-title"><h3>{menu}</h3><IconButton icon={X} label="Fechar" onClick={()=>setMenu('')}/></div>
-        {menu===furnitureMenu?<Inventory inspect={inspect}/>:menu==='Como navegar'?<>
+      {menu===furnitureMenu?<Inventory inspect={inspect} planned={planned} reuse={choice.reuse}/>:menu==='Como navegar'?<>
           <p><Move3d/>No prédio, arraste para girar e use a roda ou a pinça para aproximar. Toque numa miniatura para voltar ao enquadramento original.</p>
           <p><Footprints/>Em Rua, use “Ir até o apê” para seguir o percurso guiado. Arraste ou caminhe para assumir o controle. O portão e as portas se abrem ao se aproximar.</p>
           <p><MoveHorizontal/>Para andar, clique no piso, use WASD, as setas ou o controle de toque. Arraste para olhar.</p>
@@ -331,10 +365,10 @@ function App() {
           <p><Hand/>Use Q para trocar a foto da TV, beber suco com a geladeira aberta ou descansar na cama. No Quarto 2, sente na cadeira e use E para abrir o MacBook. Esc volta ao apê.</p>
           <p><Ruler/>Com a régua ativa, marque duas superfícies para medir a distância em linha reta no modelo. Use Esc para sair.</p>
           <p><MousePointer2/>Escolha um ambiente na planta ou nas miniaturas. A câmera salva a vista atual em PNG.</p>
-          <p><Sofa/>Use Sem móveis e Com móveis no apartamento ou na planta. A lista mostra as dimensões estimadas de cada peça. A câmera só muda de posição se estiver dentro de um móvel ao ativá-lo.</p>
+          <p><Sofa/>Compare Sem móveis, Meus móveis e Planejado no apartamento ou na planta. A lista mostra as medidas de cada peça. No Planejado você também pode sentar à mesa da cozinha e no banco do Quarto 2.</p>
           <p><Sun/>Arraste o horário para mudar a luz. A lâmpada controla as luzes do apartamento. A vizinhança, o sol e os detalhes sem cota são ilustrativos.</p>
         </>:<>
-          <p>O modo automático ajusta a resolução e os reflexos durante a navegação.</p>
+          <p>Em Automática, o passeio fica mais leve ao andar ou girar a câmera. Quando você para, a imagem ganha nitidez e os reflexos voltam.</p>
           {[['auto','Automática'],...Object.entries(profiles).reverse().map(([id,p])=>[id,p.label]),['eco','Economia de bateria']].map(([id,label])=>
             <label key={id}><input type="radio" name="quality" checked={quality===id} onChange={()=>{
               viewer.current.setQuality(id)

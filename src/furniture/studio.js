@@ -2,16 +2,19 @@ import * as T from 'three'
 import { box, canvasMap, cylinder, group, mesh, plane, surface } from '../materials.js'
 import { cushion, disk, oval, print, ring, shade, sheet, tube } from './parts.js'
 import { controller } from './gaming.js'
+import { tag, part } from './product.js'
 
-function computer(p,m) {
-  const g=group(p,0,.765,0)
+export function computer(p,m) {
+  const top=group(p,0,.765,0)
+  let g=part(top,'monitor')
   box(g,m.black,0,.007,-.17,.255,.013,.178,.005)
   box(g,m.iron,0,.257,-.208,.05,.5,.048,.005)
   box(g,m.black,0,.472,-.163,.699,.405,.043,.007)
   plane(g,m.display.clone(),0,.478,-.14,.676,.38).name='monitor'
   box(g,m.led,.315,.28,-.14,.009,.002,.003)
   // Suporte e notebook abaixo do monitor.
-  box(g,m.dark,0,.004,.103,.763,.006,.369,.003)
+  tag(box(top,m.dark,0,.004,.103,.763,.006,.369,.003),'mousepad')
+  g=part(top,'laptop')
   shade(g,m,0,.081,.49,.329,.008)
   box(g,m.iron,0,.018,.08,.36,.019,.234,.008)
   box(g,m.black,0,.028,.033,.333,.002,.117,.001)
@@ -25,11 +28,13 @@ function computer(p,m) {
   lid.rotation.x=-.225
   box(lid,m.black,0,.111,0,.362,.223,.01,.005)
   plane(lid,m.display.clone(),0,.111,.0056,.342,.199).name='macbook'
+  g=part(top,'mouse')
   shade(g,m,.271,.104,.115,.18,.008)
   oval(g,m.black,.271,.026,.104,.069,.045,.114)
   cylinder(g,m.rubber,.271,.046,.087,.006,.006).rotation.z=Math.PI/2
   box(g,m.led,.271,.045,.075,.005,.003,.017)
   // Braço de mola, articulações e microfone com espuma.
+  g=part(top,'arm')
   for(const y of [0,.028]) {
     tube(g,m.iron,.009,[.697,.047+y,-.176],[.753,.398+y,-.146])
     tube(g,m.black,.009,[.753,.398+y,-.146],[.473,.252+y,.234])
@@ -37,7 +42,7 @@ function computer(p,m) {
   for(const [x,y,z] of [[.697,.054,-.176],[.753,.411,-.146],[.473,.27,.234]])
     disk(g,m.black,x,y,z,.025,.038)
   tube(g,m.rubber,.004,[.702,.006,-.225],[.706,.373,-.174],[.649,.348,.018],[.467,.273,.193])
-  const mic=group(g,.44,.214,.218)
+  const mic=part(g,'mic',.44,.214,.218)
   mic.rotation.z=-.35
   cylinder(mic,m.black,0,0,0,.03,.153)
   oval(mic,m.dark,0,.071,0,.082,.094,.082)
@@ -46,11 +51,13 @@ function computer(p,m) {
   for(const s of [-1,1])tube(mic,m.rubber,.003,[s*.047,.014,0],[s*.026,-.031,.016],[s*.025,.035,0])
   tube(g,m.ink,.004,[.442,.141,.214],[.48,.116,.21],[.502,.246,.222],[.596,.312,.062],[.742,.405,-.151])
   // Itens pequenos do tampo, telefone e cabo com conector.
+  g=part(top,'personal')
   box(g,m.black,-.514,.011,.125,.095,.022,.158,.008)
   box(g,m.enamel,-.514,.038,.125,.054,.032,.118,.004)
   disk(g,m.rubber,-.515,.038,.185,.006,.003)
   box(g,m.ink,-.393,.009,-.016,.046,.017,.085,.006)
   box(g,m.red,-.394,.009,-.068,.023,.008,.023)
+  g=part(top,'speakers')
   for(const s of [-1,1]){
     const x=.307*s
     shade(g,m,x,-.229,.18,.147)
@@ -59,6 +66,7 @@ function computer(p,m) {
     ring(g,m.iron,x,.064,-.17,.042,.0025)
     tube(g,m.ink,.003,[x,.026,-.28],[x,.01,-.304],[x*.38,.01,-.302],[x*.24,-.143,-.31])
   }
+  g=part(top,'phones')
   shade(g,m,.517,-.054,.327,.365)
   shade(g,m,-.514,.125,.182,.24)
   const headset=group(g,.513,.059,.023)
@@ -74,7 +82,7 @@ function computer(p,m) {
   }
   tube(g,m.enamel,.003,[-.58,.013,.13],[-.674,.018,.115],[-.625,.009,-.173],[-.436,.008,-.301])
 }
-export function desk(p,m,{w,d}) {
+export function desk(p,m,{w,d},empty=false) {
   shade(p,m,0,0,2.11,.985)
   box(p,m.cross,0,.749,0,w,.032,d,.005)
   for(const s of [-1,1]) {
@@ -96,7 +104,7 @@ export function desk(p,m,{w,d}) {
   for(const s of [-1,1])disk(p,s>0?m.signal:m.led,.591+s*.051,.51,.183,.007,.007)
   for(let i=0;i<5;i++)box(p,i%2?m.cream:m.slate,-.591,.074+i*.024,.073,.211,.024,.289)
   box(p,m.dark,-.591,.539,0,.209,.211,.361,.018)
-  computer(p,m)
+  if(!empty) computer(p,m)
   print(p,m.cards,-.329,1.721,-.338,.492,.138,4)
   const mount=group(p,.17,1.702,-.332)
   box(mount,m.black,0,.017,0,.068,.208,.018,.006)

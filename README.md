@@ -9,8 +9,11 @@ npm run dev
 
 `npm test` verifica cotas, aberturas, câmeras e circulação. `npm run build` gera o site em `dist/`. Guarde plantas e fotos pessoais em `referencias/`, fora dos arquivos públicos.
 
+No build, cada WebP de `public/materials` e `public/vistas` recebe uma versão na URL baseada no conteúdo. O `vercel.json` permite ao navegador guardar essas imagens e os arquivos de `assets/` por um ano. O HTML continua sujeito a revalidação. Ao trocar uma imagem, gere um novo build.
+
 ## Como explorar
 
+- **Qualidade do 3D:** em Automática, o passeio usa uma imagem mais leve ao andar, girar a câmera ou trocar de vista, sem os reflexos do piso, da TV e do forno. Após uma pausa curta, a imagem recupera a nitidez e os reflexos em qualidade Alta ou Média, conforme o dispositivo. Salvar imagem usa a qualidade de repouso. Também é possível fixar um perfil manualmente.
 - **Jogar no apê:** entre pela fachada ou escolha primeiro um cômodo em **Apartamento**. A mobília aparece durante a partida. Use **WASD** ou setas para andar, **Shift** para correr e **C** para agachar ou ficar em pé. Mova o mouse para olhar (arraste se o navegador não capturar o cursor). No celular, use o controle de caminhada e arraste a vista.
 - **Interações:** mire de perto e use **E**, clique ou toque. Sente no sofá para ligar a TV, na cadeira para olhar a escrivaninha ou na cama. Use **Espaço** ou caminhe para levantar. Na cozinha, abra e feche a geladeira. No banheiro, olhe no espelho para ver um avatar ilustrativo que acompanha a câmera.
 - **Ações extras:** mire na TV ligada e use **Q** para alternar as quatro fotos. Com a geladeira aberta, **Q** pega um dos três sucos. Na cama, **Q** deixa o tempo passar até as 20h ou 7h e repõe os sucos. Mire no ventilador do Quarto 1 e use **E** para ligá-lo. Também dá para tocar nos botões de ação.
@@ -23,12 +26,20 @@ npm run dev
 - **Rua → Escada:** abre o patamar entre o térreo e o último andar (`/#escada`). Use **Ver subida à direita** para comparar com a foto interna (`/?escada=foto#escada`) e **Ver subida à esquerda** para voltar. A troca recarrega o modelo no patamar.
 - **Ir até o apê:** percorra o caminho guiado desde a rua. É possível pausar e continuar. Arrastar a vista ou usar as teclas de movimento devolve o controle manual, mantendo a posição atual. Na versão baseada na foto, suba pelo lance da esquerda, faça a volta no patamar e entre pela porta que se abre no último andar.
 - **Apartamento:** vá direto ao último cômodo visitado. As miniaturas levam a cada ambiente e as portas internas ficam abertas. Para voltar à rua a pé, saia pela porta da sala, desça um andar e atravesse a porta de vidro.
-- **Com móveis / Sem móveis:** alterne na planta ou no passeio. A posição e a direção da câmera são mantidas. Se uma peça ocupar o ponto atual ao ser exibida, a câmera se desloca para uma posição livre no mesmo cômodo. A preferência fica no navegador e pode ser definida pelo endereço, por exemplo `/?moveis=sim#cozinha` ou `/?moveis=nao#cozinha`.
+- **Sem móveis / Meus móveis / Planejado:** alterne na planta ou no passeio. Cada proposta tem enquadramentos próprios. Durante a caminhada, se uma peça ocupar o ponto atual, a câmera se desloca para uma posição livre no mesmo cômodo. A preferência fica no navegador. Atalhos: `/?moveis=nao#sala`, `/?moveis=sim#sala` e `/?moveis=planejado#sala`.
+- **Planejado:** a sala e os dois quartos têm laminado castanho em réguas de 19 × 138 cm. Veja o acabamento em `/?moveis=planejado#laminado`. Outros detalhes: `#lava-e-seca`, `#bancada`, `#cafe`, `#cama`, `#guarda-roupa`, `#leitura` e `#box`. No jogo, também dá para sentar nas duas cadeiras de jantar e no banco da janela do Quarto 2. A proposta prevê uma bancada nova para acomodar a lava e seca de 60 cm no lugar do tanque. Confira as medidas e os pontos de água, esgoto e energia antes de executar a instalação.
+- **Orçamento:** em **Planejado**, passe o mouse sobre uma peça ou toque nela para abrir o preço, o modelo e a fonte. Em **Cômodos**, compare os subtotais. Use **Tudo novo**, **Usar o que tenho** ou troque um móvel por vez. A seta circular restaura as escolhas iniciais, preservando as cotações. O projeto e as cotações ficam salvos no navegador em `casa:orcamento:1`. Feche com **Esc** ou **×** para explorar a composição na planta e no jogo.
 - **Móveis e medidas:** abra o ícone de lista ao lado da comparação. Escolher uma peça ativa a mobília e aproxima a câmera. Os valores são estimativas de largura × profundidade. Atalhos: `/#xbox`, `/#macmini`, `/#ps4`, `/#barra`, `/#capacetes`, `/#mesa`, `/#eletros`, `/#fogao`, `/#chuveiro` e `/#espelho`.
 - **Acabamentos:** na cozinha, use **Ver a pia** (`/#pia`). No Quarto 2, use **Ver o piso** (`/#piso`). Os enquadramentos aproximam as fotos de referência. Ao caminhar, a câmera retorna à altura de 1,60 m. O modo Economia de bateria desliga os reflexos do piso.
 - **Planta:** confira as cotas internas em metros e selecione o nome de um ambiente para entrar. O ponto verde marca a posição da câmera quando ela está no apartamento.
 - **Régua:** marque dois pontos em superfícies opacas para obter a distância em linha reta no modelo, arredondada ao centímetro. Um novo clique inicia outra medição; Esc ou × fecha a régua. A posição selecionada depende da precisão do clique e do objeto atingido. Confira os vãos na obra antes de encomendar móveis.
 - Use o horário para testar a luz entre 7h e 20h. As luzes internas acendem automaticamente a partir das 18h30. O botão de lâmpada permite mudar isso até o próximo ajuste de horário. A câmera salva um PNG sem a interface. As miniaturas em `public/vistas` são capturas fixas.
+
+## Critérios do orçamento
+
+Os preços em `src/products.json` são referências consultadas em 19/12/2026, sem atualização automática. A cena é ilustrativa: valide os vãos, os recortes e as instalações antes de comprar. A disponibilidade e a entrega em Pouso Alegre dependem do fornecedor. `src/budget.js` separa valores publicados, estimativas, cotações informadas e pendências. Uma cotação substitui o total daquela linha no cômodo. Frete e serviços gerais ficam na Sala e entram uma única vez. Itens a cotar ficam fora da soma.
+
+O laminado usa os 26,70 m² da sala e dos dois quartos, com 10% de perda. O pedido conjunto de 12 caixas de 2,51 m² e 25 embalagens de manta de 1,20 m² é rateado por área. O rodapé considera 36 m de perímetro aproximado mais 10%. A instalação usa a área útil. A marcenaria sob medida usa uma referência de R$ 900/m² de frente em MDF e as pedras, R$ 675/m² de granito beneficiado. Solicite medições e cotações locais.
 
 ## Referências do modelo
 

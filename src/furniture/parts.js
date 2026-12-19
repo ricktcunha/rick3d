@@ -2,31 +2,42 @@ import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { box, canvasMap, cylinder, mesh, plane, surface } from '../materials.js'
 
-export function finishes(m) {
-  // A trama e os pelos têm semente fixa para que a comparação não mude ao recarregar.
-  let seed=2984
-  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+export function weaveMap(random) {
   const weave=canvasMap((c,n)=>{
     const pixels=c.createImageData(n,n)
     for(let i=0;i<n*n;i++) {
       const v=176+random()*58+((i%2)===Math.floor(i/n)%2?20:0)
-      pixels.data.set([v,v,v,255],i*4)
+      const j=i*4
+      pixels.data[j]=pixels.data[j+1]=pixels.data[j+2]=v
+      pixels.data[j+3]=255
     }
     c.putImageData(pixels,0,0)
   })
+  weave.wrapT=weave.wrapS=T.RepeatWrapping
+  weave.anisotropy=8
+  return weave
+}
+
+export function finishes(m) {
+  // A trama e os pelos têm semente fixa para que a comparação não mude ao recarregar.
+  let seed=2984
+  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+  const weave=weaveMap(random)
   const pile=canvasMap((c,n)=>{
-    c.fillStyle='#a39585'
-    c.fillRect(0,0,n,n)
-    c.lineWidth=1.3
-    for(let i=0;i<125000;i++) {
-      const x=random()*n,y=random()*n
-      const v=104+random()*121+11*Math.sin(x*.085+Math.sin(y*.19))*Math.sin(y*.065)
-      c.strokeStyle=`rgb(${v} ${v*.94} ${v*.88} / .7)`
-      c.beginPath()
-      c.moveTo(x,y)
-      c.lineTo(x+2.8*Math.sin(.07*y+x*.04)+random()*3,y+random()*6)
-      c.stroke()
+    // Uma única transferência para o canvas, sem desenhar 125 mil linhas.
+    const pixels=c.createImageData(n,n), data=pixels.data
+    for(let y=0;y<n;y++) {
+      const offset=Math.sin(y*.19), wave=11*Math.sin(y*.065)
+      for(let x=0;x<n;x++) {
+        const i=4*(y*n+x)
+        const v=117+random()*96+wave*Math.sin(x*.085+offset)
+        data[i]=v
+        data[i+1]=v*.94
+        data[i+2]=v*.88
+        data[i+3]=255
+      }
     }
+    c.putImageData(pixels,0,0)
   },512)
   const grid=canvasMap((c,n)=>{
     c.fillStyle='#17181e'
@@ -48,7 +59,7 @@ export function finishes(m) {
       c.translate(-n,0)
     }
   },512)
-  for(const map of [weave,pile,grid]) {
+  for(const map of [pile,grid]) {
     map.wrapT=map.wrapS=T.RepeatWrapping
     map.anisotropy=8
   }
@@ -62,7 +73,8 @@ export function finishes(m) {
   // Recortes sem objetos das fotos 2992 e 3004. Cada chapa recebe sua orientação.
   const panel=art('portas')
   panel.userData.metres=[.63,2.05]
-  const cross=art('portas')
+  const cross=panel.clone()
+  cross.map=panel.map.clone()
   cross.map.rotation=Math.PI/2
   cross.userData.metres=[1.75,.52]
   const pine=art('mesa')
@@ -93,17 +105,19 @@ export function finishes(m) {
   }
 }
 
+const sphere=new T.SphereGeometry(.5,18,12)
 export function oval(p,m,x,y,z,w,h,d) {
-  const obj=mesh(p,new T.SphereGeometry(.5,24,16),m,x,y,z)
+  const obj=mesh(p,sphere,m,x,y,z)
   obj.scale.set(w,h,d)
   return obj
 }
 export function tube(p,m,r,...points) {
   const curve=new T.CatmullRomCurve3(points.map(v=>new T.Vector3(...v)))
-  return mesh(p,new T.TubeGeometry(curve,Math.max(1,(points.length-2)*7),r,8),m)
+  const segments=points.length>10?points.length*2:Math.max(1,(points.length-2)*6)
+  return mesh(p,new T.TubeGeometry(curve,segments,r,r<.006?5:8),m)
 }
 export function ring(p,m,x,y,z,r,t) {
-  return mesh(p,new T.TorusGeometry(r,t,6,48),m,x,y,z)
+  return mesh(p,new T.TorusGeometry(r,t,6,r<.04?24:40),m,x,y,z)
 }
 export function disk(p,m,x,y,z,r,t) {
   const obj=cylinder(p,m,x,y,z,r,t)

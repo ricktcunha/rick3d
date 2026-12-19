@@ -4,7 +4,7 @@ import { cushion, disk, feet, oval, pillow, ring, shade, sheet, tube } from './p
 
 // Um só tecido em coordenadas de comprimento: o quadriculado continua nas
 // quedas da colcha e as pontas se abrem ligeiramente abaixo do colchão.
-function cover(p,m,w,d) {
+export function cover(p,m,w,d) {
   sheet(p,m.checked,120,150,(s,t)=>{
     const u=(s-.5)*(w+.74),v=(.5-t)*(d+.434)+.16
     const a=Math.abs(u)-w/2,b=Math.abs(v)-d/2
@@ -228,14 +228,18 @@ export function coat(p,m) {
   tube(p,m.black,.013,[-.164,.682,-.129],[0,1.489,-.183],[.064,.708,-.181])
 }
 
-export function fan(p,m) {
+export function fan(p,m,{compact=false}={}) {
   shade(p,m,0,0,.69,.69)
   cylinder(p,m.black,0,.026,0,.179,.045,.21)
   oval(p,m.black,0,.054,0,.348,.056,.348)
-  cylinder(p,m.iron,0,.441,0,.018,.8)
-  cylinder(p,m.black,0,.807,0,.027,.061)
-  tube(p,m.black,.036,[0,.807,0],[0,.967,-.051],[0,1.158,-.102])
-  const g=group(p,0,1.218,.012)
+  if(!compact) {
+    cylinder(p,m.iron,0,.441,0,.018,.8)
+    cylinder(p,m.black,0,.807,0,.027,.061)
+    tube(p,m.black,.004,[0,.939,-.04],[-.033,.196,0],[-.166,.018,-.079],[-.238,.008,-.138],[-.299,.012,-.241])
+  }
+  const mount=compact?group(p,0,-.747,0):p
+  tube(mount,m.black,.036,[0,.807,0],[0,.967,-.051],[0,1.158,-.102])
+  const g=group(mount,0,1.218,.012)
   g.rotation.set(.18,.37,0)
   disk(g,m.black,0,0,-.108,.083,.169)
   disk(g,m.rubber,0,0,-.177,.084,.038)
@@ -257,5 +261,4 @@ export function fan(p,m) {
   }
   disk(g,m.black,0,0,.079,.059,.044)
   ring(g,m.steel,0,0,.102,.049,.0015)
-  tube(p,m.black,.004,[0,.939,-.04],[-.033,.196,0],[-.166,.018,-.079],[-.238,.008,-.138],[-.299,.012,-.241])
 }

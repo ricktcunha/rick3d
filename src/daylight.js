@@ -30,20 +30,42 @@ const zones=`
     return .052;
   }
 `
-function filterLighting(shader) {
-  const lights=T.ShaderChunk.lights_fragment_begin
-    .replace('pointLight = pointLights[ i ];',`$&
-      pointLight.color *= spillFactor(receiverZone,pointLight.position);`)
-    .replace('rectAreaLight = rectAreaLights[ i ];',`$&
-      rectAreaLight.color *= spillFactor(receiverZone,rectAreaLight.position);`)
-  shader.fragmentShader=shader.fragmentShader
-    .replace('void main() {',zones+'\nvoid main() {')
-    .replace('#include <lights_fragment_begin>',`
-      float receiverZone=zone(cameraPosition-vViewPosition*mat3(viewMatrix));
-      ${lights}
-        if(receiverZone>0. && receiverZone<7.) irradiance*=receiverZone==3.?.55:.73;
-    `)
+// Só o sol projeta sombras. O Three normalmente expande uma cópia de todo
+// o cálculo físico por lâmpada e janela, em cada variante de material.
+// Mantenha os dois laços compactos e descarte luzes sem contribuição antes
+// das leituras das tabelas de iluminação. Preserve o laço de sombras do sol.
+function lightChunk(filtered) {
+  return T.ShaderChunk.lights_fragment_begin
+    .replace(/#pragma unroll_loop_start\s*for \( int i = 0; i < NUM_(POINT|RECT_AREA)_LIGHTS; i \+\+ \) \{[\s\S]*?#pragma unroll_loop_end/g,
+      (_,type)=>type==='POINT'?`
+        for(int i=0; i<NUM_POINT_LIGHTS; ++i) {
+          pointLight=pointLights[i];
+          if(pointLight.color==vec3(0.)) continue;
+          vec3 offset=pointLight.position-geometryPosition;
+          if(pointLight.distance>0. && dot(offset,offset)>=pointLight.distance*pointLight.distance) continue;
+          ${filtered?'pointLight.color*=spillFactor(receiverZone,pointLight.position);':''}
+          getPointLightInfo(pointLight,geometryPosition,directLight);
+          RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
+        }`:`
+        for(int i=0; i<NUM_RECT_AREA_LIGHTS; ++i) {
+          rectAreaLight=rectAreaLights[i];
+          vec3 offset=rectAreaLight.position-geometryPosition;
+          if(dot(cross(rectAreaLight.halfWidth,rectAreaLight.halfHeight),offset)<0.) continue;
+          if(navigating) {
+            float d2=dot(offset,offset);
+            if(d2>=64.) continue;
+            rectAreaLight.color*=1.-smoothstep(25.,64.,d2);
+          }
+          ${filtered?'rectAreaLight.color*=spillFactor(receiverZone,rectAreaLight.position);':''}
+          RE_Direct_RectArea(rectAreaLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
+        }`)
 }
+const allLights=lightChunk(false)
+const roomLights=`
+  float receiverZone=zone(cameraPosition-vViewPosition*mat3(viewMatrix));
+  ${lightChunk(true)}
+  if(receiverZone>0. && receiverZone<7.) irradiance*=receiverZone==3.?.55:.73;
+`
 
 // Horários visuais, inspirados no VistaReal3D. A trajetória do sol é ilustrativa.
 const times=[
@@ -62,12 +84,30 @@ export function daylight(scene, renderer, m, home, exterior) {
   studio.dispose()
   pmrem.dispose()
   scene.environment=env.texture
-  for(const material of Object.values(m))
-    if(material.isMeshStandardMaterial) material.onBeforeCompile=filterLighting
+  const navigating={value:false}
+  const filtered=new Set(Object.values(m))
+  const prepared=new WeakSet()
+  function prepare(group) {
+    group.traverse(({material})=>{
+      if(!material?.isMeshStandardMaterial || prepared.has(material)) return
+      prepared.add(material)
+      const local=filtered.has(material)
+      const original=material.onBeforeCompile
+      const key=material.customProgramCacheKey()+':windows:'+local
+      material.customProgramCacheKey=()=>key
+      material.onBeforeCompile=function(shader,renderer){
+        original.call(this,shader,renderer)
+        shader.uniforms.navigating=navigating
+        shader.fragmentShader=shader.fragmentShader
+          .replace('void main() {',`uniform bool navigating;\n${local?zones:''}\nvoid main() {`)
+          .replace('#include <lights_fragment_begin>',local?roomLights:allLights)
+      }
+    })
+  }
+  prepare(scene)
   const sun=new T.DirectionalLight()
   sun.castShadow=true
-  const resolution=Math.min(renderer.capabilities.maxTextureSize,matchMedia('(pointer: coarse)').matches?2048:4096)
-  sun.shadow.mapSize.set(resolution,resolution)
+  const maxResolution=Math.min(renderer.capabilities.maxTextureSize,matchMedia('(pointer: coarse)').matches?2048:4096)
   sun.shadow.normalBias=.006
   sun.shadow.bias=-.00005
   sun.shadow.radius=2.35
@@ -95,8 +135,23 @@ export function daylight(scene, renderer, m, home, exterior) {
   scene.fog=new T.FogExp2(0xcfe1ee,.005)
   let reflection, reflectedTime
   const bounce=fixtureBounce({room:{left:0,right:width,front:0,back:depth,height}},home.lamps.map(f=>f.lamp))
+  // A câmera do piso esconde o pavimento inferior. As luzes devem continuar
+  // no mesmo espaço e em igual número para reutilizar os programas da vista.
+  for(const lamp of exterior.lamps) scene.attach(lamp)
   scene.userData.belowFloor=exterior.lower
-  function update(hour, light, outside, overrides) {
+  let previousHour, previousOutside
+  function update(hour, light, outside, overrides, smallShadows, changingTime) {
+    const resolution=Math.min(maxResolution,smallShadows?2048:4096)
+    if(sun.shadow.mapSize.x!==resolution) {
+      sun.shadow.map?.dispose()
+      sun.shadow.map=null
+      sun.shadow.mapSize.set(resolution,resolution)
+      renderer.shadowMap.needsUpdate=true
+    }
+    // Durante o arraste do horário, reutilize o mapa até o sol parar.
+    if((!changingTime && hour!==previousHour) || outside!==previousOutside) renderer.shadowMap.needsUpdate=true
+    if(!changingTime) previousHour=hour
+    previousOutside=outside
     const i=times.findIndex(t=>t.at>=hour)
     const a=times[Math.max(0,i-1)], b=times[i]
     const f=(hour-a.at)/(b.at-a.at||1)
@@ -150,28 +205,23 @@ export function daylight(scene, renderer, m, home, exterior) {
     u.darkness.value=night
     scene.userData.daylight={direction:dir.toArray(),sun:sun.color.toArray(),glare:1-night}
     // A sonda na fachada acompanha as mudanças de luz do céu e da rua.
-    if (!reflection) {
-      reflection=new T.WebGLCubeRenderTarget(256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
-    }
-    if (reflectedTime!==Math.round(hour*2)) {
+    if (outside && !changingTime && reflectedTime!==hour) {
+      reflection??=new T.WebGLCubeRenderTarget(256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
       const probe=new T.CubeCamera(.1,150,reflection)
       probe.position.set(0,1.1,12.85)
       m.outsideGlass.visible=m.entryGlass.visible=false
       u.exposure.value=1
-      // No acesso direto a um cômodo, a sonda pode ser a primeira câmera a renderizar.
-      renderer.shadowMap.needsUpdate=true
       probe.update(renderer,scene)
       for (const glass of [m.outsideGlass,m.entryGlass]) {
         glass.visible=true
         glass.uniforms.street.value=reflection.texture
       }
-      reflectedTime=Math.round(hour*2)
+      reflectedTime=hour
     }
     // Exposição para o interior: o céu visto pela janela é mais luminoso
     // que as paredes. Preserve essa diferença no reflexo antes do tone mapping.
     u.exposure.value=outside?1:1+.13*value('diffuse')
     m.outsideGlass.uniforms.darkness.value=m.entryGlass.uniforms.darkness.value=night
-    renderer.shadowMap.needsUpdate=true
   }
-  return {update,bounce,dispose:()=>{env.dispose(); reflection?.dispose(); sun.shadow.dispose(); bounce.texture.dispose()}}
+  return {update,bounce,prepare,navigating,dispose:()=>{env.dispose(); reflection?.dispose(); sun.shadow.dispose(); bounce.texture.dispose()}}
 }

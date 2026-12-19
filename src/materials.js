@@ -2,6 +2,7 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { depth, width } from './plan.js'
 import { facadePaint } from './front.js'
+import { assetUrl } from './assets.js'
 
 export const surface = (color, options) => new T.MeshStandardMaterial({ color, roughness: .78, ...options })
 export function group(parent, x=0, y=0, z=0) {
@@ -26,7 +27,9 @@ export function box(p, m, x,y,z, w,h,d, bevel=0) {
     o.scale.set(w,h,d)
     return o
   }
-  const geo = bevel ? new RoundedBoxGeometry(w,h,d,2,bevel) : new T.BoxGeometry(w,h,d)
+  // Frisos e botões têm chanfros de poucos milímetros. Um segmento
+  // conserva as normais arredondadas com 108 triângulos em vez de 300.
+  const geo = bevel ? new RoundedBoxGeometry(w,h,d,bevel<=.01?1:2,bevel) : new T.BoxGeometry(w,h,d)
   if (m.userData.metres) {
     const { position, normal, uv } = geo.attributes
     const [sx,sy] = m.userData.metres
@@ -39,8 +42,16 @@ export function box(p, m, x,y,z, w,h,d, bevel=0) {
   }
   return mesh(p,geo,m,x,y,z)
 }
+const cylinders=new WeakMap()
 export function cylinder(p, m, x,y,z, radius,h, base=radius) {
-  return mesh(p,new T.CylinderGeometry(radius,base,h,24),m,x,y,z)
+  if(!cylinders.has(m)) cylinders.set(m,new Map())
+  const shapes=cylinders.get(m)
+  const key=`${radius}:${base}:${h}`
+  if(!shapes.has(key)) {
+    const r=Math.max(radius,base)
+    shapes.set(key,new T.CylinderGeometry(radius,base,h,r<.01?10:r<.035?16:24))
+  }
+  return mesh(p,shapes.get(key),m,x,y,z)
 }
 export function plane(p,m,x,y,z,w,h,ry=0,rx=0) {
   const o = mesh(p,new T.PlaneGeometry(w,h),m,x,y,z)
@@ -143,10 +154,10 @@ function safetySign(exit,left=false) {
 export function materials(manager) {
   const loader = new T.TextureLoader(manager)
   function texture(url, color=true) {
-    const t = loader.load(url)
+    const t = loader.load(assetUrl(url))
     t.colorSpace = color ? T.SRGBColorSpace : T.NoColorSpace
     t.wrapS = t.wrapT = T.RepeatWrapping
-    t.anisotropy = 16
+    t.anisotropy = color ? 8 : 4
     return t
   }
   function maps(name, strength, rough=true) {
@@ -186,7 +197,7 @@ export function materials(manager) {
     c.fillRect(0,s/2-1.2,s,2.4)
   },512)
   tiles.wrapS = tiles.wrapT = T.RepeatWrapping
-  tiles.anisotropy=16
+  tiles.anisotropy=8
   const grout=canvasMap((c,s)=>{
     c.fillStyle='#9a9a9a'
     c.fillRect(0,0,s,s)
@@ -197,7 +208,7 @@ export function materials(manager) {
   },512)
   grout.colorSpace=T.NoColorSpace
   grout.wrapS=grout.wrapT=T.RepeatWrapping
-  grout.anisotropy=16
+  grout.anisotropy=4
   const shade = new T.MeshBasicMaterial({
     map:canvasMap((c,s) => {
       const r = s/2, g = c.createRadialGradient(r,r,0,r,r,r)

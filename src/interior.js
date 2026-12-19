@@ -13,6 +13,7 @@ function floorSurface(root, m) {
     for (let i=0; i<uv.count; i++)
       uv.setXY(i,.5+position.getX(i)/width,.5+position.getY(i)/depth)
     const floor = mesh(root, geometry, m.floor, width/2,y,depth/2)
+    floor.userData.product='ceramic'
     floor.rotation.x = -Math.PI/2
     floor.castShadow = false
     return floor
@@ -192,5 +193,6 @@ export function apartment(scene,m) {
     const room=roomAt(x,z).id
     lamps.push({lamp,bulb,room,rocker:rockers[room]})
   }
-  return {root,floor,portals,lamps,showerWires,door:root.getObjectByName('porta-do-apartamento'),floorShade:contactMap()}
+  return {root,floor,portals,lamps,showerWires,originalKitchen:root.getObjectByName('bancada-e-tanque'),
+    door:root.getObjectByName('porta-do-apartamento'),floorShade:contactMap()}
 }

@@ -147,6 +147,7 @@ export function rack(p,m,{w,d}) {
   })})
   plane(p,badge,-.5,.345,.182,.107,.107)
   const tv=group(p,-.152,.899,-.047)
+  tv.userData.product='tv'
   for(const s of [-1,1])for(const a of [-1,1])
     tube(tv,m.black,.009,[s*.328,-.26,0],[s*.37,-.351,.126*a])
   box(tv,m.black,0,0,0,.974,.564,.046,.009)

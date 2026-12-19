@@ -24,6 +24,13 @@ export function pixelRatio(profile, width, height, dpr) {
 }
 
 const economy = { ...profiles.low, label: 'Economia', pixels: 680000, mirror: 0, rays: 8 }
+// Durante a navegação automática há uma única vista, sem MSAA, brilho
+// ou reflexos planares. Os três níveis usam os mesmos programas da GPU.
+const motion = [
+  { ...economy, dpr: 1.2, pixels: 540000, ao: .38, rays: 6 },
+  { ...economy, dpr: 1.45, pixels: 1000000, ao: .4 },
+  { ...economy, dpr: 1.6, pixels: 1650000, ao: .45, rays: 10 },
+]
 
 export function hardwareTier(nav, touch, width, height, dpr) {
   const small = nav.deviceMemory <= 4 || nav.hardwareConcurrency <= 4 || nav.connection?.saveData
@@ -35,7 +42,7 @@ export function hardwareTier(nav, touch, width, height, dpr) {
 export function adaptiveQuality(mode) {
   const tier = hardwareTier(navigator, matchMedia('(pointer: coarse)').matches,
     innerWidth, innerHeight, devicePixelRatio)
-  const key = `casa:speed:1:${tier}`
+  const key = `casa:speed:2:${tier}`
   let initial = tier
   try {
     const cached = JSON.parse(localStorage.getItem(key))
@@ -49,33 +56,37 @@ export function adaptiveQuality(mode) {
 
 // Count consecutive navigation frames only. A still camera, the cloud timer,
 // thumbnail readbacks and background tabs tell us nothing about sustained FPS.
-export function qualityControl(mode, constrained, initial = constrained ? 1 : 2, remember = () => {}) {
+export function qualityControl(mode, constrained, initial = constrained ? 0 : 2, remember = () => {}) {
   let level = mode === 'auto' ? initial : Math.max(0, levels.indexOf(mode))
-  let last, count = 0, slow = 0, fast = 0
+  let last, count = 0, slow = 0, fast = 0, stalls = 0
   return {
     mode, constrained,
-    get profile() { return mode === 'eco' ? economy : profiles[levels[level]] },
-    get motionScale() { return mode === 'auto' ? [0.76, 0.84, 0.9][level] : 1 },
+    get profile() { return mode === 'auto' ? motion[level] : mode === 'eco' ? economy : profiles[levels[level]] },
+    get still() { return mode === 'auto' ? (constrained ? profiles.medium : profiles.high) : this.profile },
+    get smallShadows() { return mode === 'auto' ? constrained : mode === 'eco' || mode === 'low' },
+    get motionScale() { return mode === 'auto' ? [0.78, 0.86, 0.92][level] : 1 },
     sample(time, active) {
       if (mode !== 'auto') return false
       const delta = time - last
       last = active ? time : undefined
       if (!active) {
-        count = slow = fast = 0
+        count = slow = fast = stalls = 0
         return false
       }
       if (!(delta > 0)) return false
       count++
       if (delta > 24) slow++
+      stalls = delta > 48 ? stalls + 1 : 0
       fast = delta < 18.5 ? fast + 1 : Math.max(0, fast - 6)
       // Recover more cautiously than we step down. Ultra is opt-in.
-      if (slow >= 12 && level > 0) level--
-      else if (fast >= 120 && level < 2) level++
+      if (stalls >= 3 && level > 0) level = 0
+      else if (slow >= 5 && level > 0) level--
+      else if (fast >= 120 && level < (constrained ? 1 : 2)) level++
       else {
         if (count === 30) count = slow = 0
         return false
       }
-      count = slow = fast = 0
+      count = slow = fast = stalls = 0
       last = undefined
       remember(level)
       return true
