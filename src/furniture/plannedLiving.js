@@ -42,7 +42,7 @@ function rack(p,m,{w}) {
   slats(p,m,.129,1.35,-.183,w-.258,2.665)
   box(p,m.ivory,.07,1.246,-.135,1.342,1.219,.042,.014)
   box(p,m.wood,0,.398,0,w,.32,.355,.008)
-  for(let i=-1;i<=1;i++)box(p,m.ivory,i*.57,.397,.179,.562,.297,.021,.006)
+  for(let i=-1;i<=1;i++)box(p,m.matte,i*.57,.397,.179,.562,.297,.021,.006)
   tag(box(p,m.lights.sala,0,.23,.135,w-.104,.011,.017),'strip-sala')
   box(p,m.walnut,0,1.959,-.05,w,.035,.244)
   tag(box(p,m.lights.sala,0,1.936,.025,w-.07,.011,.02),'strip-sala')
@@ -59,7 +59,7 @@ function rack(p,m,{w}) {
   tag(box(p,m.black,.07,.604,.067,.827,.081,.106,.018),'sound')
   tag(box(p,m.led,.434,.603,.121,.013,.003,.002),'sound')
   plant(plants,m,-.709,.558,.014,.405)
-  for(let i=0;i<3;i++) box(collection,[m.sage,m.ivory,m.clay][i],.675,.576+i*.035,.045,.233,.034,.17,.003)
+  for(let i=0;i<3;i++) box(collection,[m.matte,m.ivory,m.clay][i],.675,.576+i*.035,.045,.233,.034,.17,.003)
 }
 function side(p,m) {
   cylinder(p,m.walnut,0,.284,0,.072,.548,.143)
@@ -71,6 +71,6 @@ export function livingDecor(p,m) {
   const wall=part(p,'gallery',.023,0,4.62)
   wall.rotation.y=Math.PI/2
   for(let i=-1;i<=1;i++) art(wall,m,i*.909,1.52,0,.572,.775,i+1)
-  rug(part(p,'runner'),m,.502,4.957,.628,3.21,'#7d8870')
+  rug(part(p,'runner'),m,.502,4.957,.628,3.21,'#766e65')
 }
 export const livingModels={sofa,rack,side}

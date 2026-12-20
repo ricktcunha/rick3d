@@ -15,7 +15,7 @@ function bed(root,m,{w,d}) {
   cover(part(p,'cover'),{checked:m.cream},w,d)
   // Painel de parede inteira com cabeceira estofada em gomos.
   const panel=part(root,'panel')
-  box(panel,m.sage,0,1.354,-1.045,2.844,2.68,.018)
+  box(panel,m.graphite,0,1.354,-1.045,2.844,2.68,.018)
   box(panel,m.wood,0,.533,-1.009,2.842,1.066,.052)
   tag(box(panel,m.lights.quarto1,0,1.072,-.99,2.791,.015,.017),'strip-quarto1')
   const head=part(p,'head')
@@ -25,7 +25,7 @@ function bed(root,m,{w,d}) {
     const back=tag(pillow(p,m.cream,m.linen,.645,.478,.223),'pillow')
     back.position.set(s*.341,.742,-.703)
     back.rotation.set(-.65,.015*s,-.05*s)
-    const front=tag(pillow(p,m.olive,m.olive,.531,.401,.173,true),'green')
+    const front=tag(pillow(p,m.charcoal,m.charcoal,.531,.401,.173,true),'green')
     front.position.set(s*.297,.711,-.48)
     front.rotation.set(-.457,.095*s,.06*s)
   }
@@ -43,7 +43,7 @@ function bed(root,m,{w,d}) {
 }
 function nightstand(p,m,{w,d,id}) {
   box(p,m.wood,0,.492,0,w,.188,d,.009)
-  box(p,m.ivory,0,.491,.195,w-.022,.157,.02,.006)
+  box(p,m.matte,0,.491,.195,w-.022,.157,.02,.006)
   box(p,m.gold,0,.502,.212,.104,.009,.017,.004)
   pendant(part(p,'pendant-quarto1'),m,0,1.324,.021,.118,'quarto1')
   if(id==='nightLeft') {
@@ -59,7 +59,7 @@ function wardrobe(p,m,{w,d}) {
   box(p,m.wood,0,.075,.219,w,.138,.085)
   for(let i=-1;i<=1;i++) {
     const x=i*w/3,z=d/2-(i?.054:.022)
-    box(p,i?m.ivory:m.wood,x,1.158,z,w/3-.004,2.082,.039,.006)
+    box(p,m.matte,x,1.158,z,w/3-.004,2.082,.039,.006)
     box(p,m.wood,x,2.45,.246,w/3-.006,.473,.052,.003)
     const handle=x+(i===-1?.303:-.303)
     box(p,m.walnut,handle,1.129,z+.022,.028,1.89,.01,.004)
@@ -74,7 +74,7 @@ function desk(root,m,{w,d}) {
   for(const x of [-.826,.826]) {
     box(p,m.walnut,x,.384,-.019,.42,.662,.557)
     for(let j=0;j<3;j++) {
-      box(p,m.sage,x,.167+j*.216,.27,.411,.211,.028,.003)
+      box(p,m.matte,x,.167+j*.216,.27,.411,.211,.028,.003)
       box(p,m.gold,x,.229+j*.216,.291,.13,.011,.022,.003)
     }
   }
@@ -83,18 +83,18 @@ function desk(root,m,{w,d}) {
   box(upper,m.wood,0,1.718,-.186,w,.036,.294)
   tag(box(p,m.lights.quarto2,0,1.693,-.059,w-.06,.014,.025),'strip-quarto2')
   box(upper,m.walnut,0,2.386,-.155,w,.592,.324)
-  for(let i=0;i<4;i++)box(upper,m.ivory,(i-1.5)*w/4,2.386,.021,w/4-.007,.585,.029,.004)
+  for(let i=0;i<4;i++)box(upper,m.matte,(i-1.5)*w/4,2.386,.021,w/4-.007,.585,.029,.004)
   books(collection,m,-.853,1.738,-.166,8)
   plant(part(p,'deskPlant'),m,.739,1.738,-.177,.292)
-  for(let i=0;i<3;i++)box(collection,m.sage,-.16,1.759+i*.044,-.18,.292,.043,.194,.004)
+  for(let i=0;i<3;i++)box(collection,m.graphite,-.16,1.759+i*.044,-.18,.292,.043,.194,.004)
 }
 function library(p,m,{w,d}) {
   const collection=part(p,'libraryBooks')
   box(p,m.wood,0,1.348,-.223,w,2.685,.032)
   for(const s of [-1,1]) {
     box(p,m.wood,s*(w/2-.011),1.348,0,.022,2.685,d)
-    box(p,m.sage,s*.185,.487,.218,.362,.834,.026,.004)
-    box(p,m.ivory,s*.185,2.387,.218,.362,.581,.026,.004)
+    box(p,m.matte,s*.185,.487,.218,.362,.834,.026,.004)
+    box(p,m.matte,s*.185,2.387,.218,.362,.581,.026,.004)
   }
   for(let i=0;i<=3;i++) {
     const y=.913+i*.39
@@ -102,15 +102,15 @@ function library(p,m,{w,d}) {
     if(i===3) break
     books(collection,m,i===1?.021:-.277,y+.012,.048,i===1?7:6)
     if(i===1) plant(part(p,'libraryPlant'),m,-.192,y+.012,.057,.3,m.clay)
-    else for(let j=0;j<3;j++)box(collection,[m.ivory,m.clay,m.olive][j],.18,y+.036+j*.049,.031,.238,.048,.166)
+    else for(let j=0;j<3;j++)box(collection,[m.ivory,m.clay,m.charcoal][j],.18,y+.036+j*.049,.031,.238,.048,.166)
   }
 }
 function bench(p,m,{w,d}) {
   box(p,m.wood,0,.223,.014,w,.371,d-.042,.007)
   for(const s of [-1,1]) {
-    box(p,m.ivory,s*.421,.219,.265,.827,.31,.026,.004)
+    box(p,m.matte,s*.421,.219,.265,.827,.31,.026,.004)
     box(p,m.gold,s*.421,.287,.285,.157,.012,.02,.003)
-    const pad=tag(pillow(p,s===1?m.rust:m.olive,m.linen,.438,.409,.168),s===1?'benchClay':'benchGreen')
+    const pad=tag(pillow(p,s===1?m.rust:m.charcoal,m.linen,.438,.409,.168),s===1?'benchClay':'benchGreen')
     pad.position.set(s*.594,.687,.024)
     pad.rotation.set(-.28,-.607*s,-.058*s)
   }
@@ -132,7 +132,7 @@ function screen(p,m) {
 function vanity(p,m,{w,d}) {
   box(p,m.walnut,0,.438,.005,w,.473,d-.019,.007)
   for(const y of [.329,.552]) {
-    box(p,m.wood,0,y,.209,w-.008,.213,.022,.004)
+    box(p,m.matte,0,y,.209,w-.008,.213,.022,.004)
     box(p,m.gold,0,y+.049,.227,.174,.012,.017,.003)
   }
   box(p,m.wood,0,1.61,-.204,.581,1.02,.018)

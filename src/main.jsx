@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Building2, DoorOpen, Scan, Camera, ChevronLeft, ChevronRight, CircleHelp,
+import { Building2, DoorOpen, Scan, Camera, ChevronLeft, ChevronRight, CircleHelp, Eye, EyeOff,
   Maximize, Minimize, SlidersHorizontal, Sun, Moon, Sunset, Lightbulb, LightbulbOff,
   X, ArrowUpRight, Move3d, Footprints, MousePointer2, MoveHorizontal, Play, Pause, Ruler, RotateCcw, Sofa, List,
   Gamepad2, House, LogOut, ArrowDownToLine, ArrowUpFromLine, Hand, Sparkles, Calculator } from 'lucide-react'
@@ -77,7 +77,7 @@ function Lighting({viewer,inside,isOn,hour,setHour}) {
   </div>
 }
 
-function PlayHUD({viewer,game,room,hour}) {
+function PlayHUD({viewer,game,room,hour,hide}) {
   const {label,crouched,seated,locked,lit}=game
   const posture=seated?'Levantar':crouched?'Ficar em pé':'Agachar'
   const PostureIcon=seated || crouched?ArrowUpFromLine:ArrowDownToLine
@@ -102,6 +102,7 @@ function PlayHUD({viewer,game,room,hour}) {
       </button>}
     </div>}
     <div className="play-controls hud-panel">
+      <IconButton icon={EyeOff} label="Ocultar interface (H)" onClick={hide}/>
       <span><kbd>WASD</kbd> Andar</span>
       <span><MousePointer2 size={15}/>{locked?'Olhar':'Arraste para olhar'}</span>
       {!seated && !crouched && <span><kbd>Shift</kbd> Correr</span>}
@@ -187,7 +188,21 @@ function App() {
   const costEvents=useRef({})
   const [adjusted,setAdjusted]=useState(false)
   const [game,setGame]=useState(null)
+  const [hidden,setHidden]=useState(false)
   const shopping=budget && planned && !!current.area && !game && !plan
+  const canHide=ready && !plan && !shopping && !menu && !measure && !game?.notebook
+  useEffect(()=>{
+    if(!canHide){setHidden(false);return}
+    function toggle(e){
+      if(e.repeat || e.ctrlKey || e.altKey || e.metaKey)return
+      if(e.code==='KeyH' || (hidden && e.code==='Escape')){
+        e.stopPropagation()
+        setHidden(value=>!value)
+      }
+    }
+    window.addEventListener('keydown',toggle,true)
+    return ()=>window.removeEventListener('keydown',toggle,true)
+  },[canHide,hidden])
   const [lit,setLit]=useState(false)
   const [hour,setHour]=useState(15)
   const outside=!!current.orbit
@@ -227,7 +242,7 @@ function App() {
   },[plan,menu])
   useEffect(()=>{
     selectedThumb.current?.scrollIntoView({block:'nearest',inline:'nearest'})
-  },[current,plan,!!game])
+  },[current,plan,!!game,hidden])
   useEffect(()=>{
     if(!adjusted)return
     const timer=setTimeout(()=>setAdjusted(false),3400)
@@ -260,10 +275,12 @@ function App() {
   }
   return <main className={shopping?'shopping':game?'playing':plan?'plan':measure?'measuring':''}>
     <canvas ref={canvas} tabIndex={0} aria-label="Passeio pelo residencial em 3D"/>
-    {!plan && <div className="fade"/>}
+    {!plan && !hidden && <div className="fade"/>}
     {ready && !outside && !plan && !shopping && !game?.notebook && <Joystick viewer={viewer}/>}
-    {shopping?<Budget viewer={viewer} events={costEvents} current={current} choice={choice} setChoice={setChoice} close={()=>setBudget(false)}/>:
-    game?<PlayHUD viewer={viewer} game={game} room={current} hour={hour}/>:<>
+    {hidden?<button className="restore-ui glass" aria-label="Mostrar interface (H)" title="Mostrar interface (H)" onClick={()=>setHidden(false)}>
+      <Eye size={19}/><span>Mostrar interface · H</span>
+    </button>:shopping?<Budget viewer={viewer} events={costEvents} current={current} choice={choice} setChoice={setChoice} close={()=>setBudget(false)}/>:
+    game?<PlayHUD viewer={viewer} game={game} room={current} hour={hour} hide={()=>setHidden(true)}/>:<>
     {plan && <Plan select={select} pose={pose} furnished={version!=='nao'} planned={planned} reuse={choice.reuse}/>}
     <header>
       <div className="brand">
@@ -280,6 +297,7 @@ function App() {
         }}><Icon/>{name}</button>)}
       </nav>
       <div className="tools glass">
+        {canHide && <IconButton icon={EyeOff} label="Ocultar interface (H)" onClick={()=>setHidden(true)}/>}
         {!plan && !current.study && <IconButton icon={Ruler} label="Medir distância" aria-pressed={!!measure} onClick={()=>viewer.current.ruler(!measure)}/>}
         {!plan && <IconButton icon={Camera} label="Salvar imagem" onClick={()=>viewer.current.save()}/>}
         <IconButton icon={SlidersHorizontal} label="Qualidade do 3D" onClick={()=>setMenu('Qualidade do 3D')}/>
@@ -361,6 +379,7 @@ function App() {
           <p><Move3d/>No prédio, arraste para girar e use a roda ou a pinça para aproximar. Toque numa miniatura para voltar ao enquadramento original.</p>
           <p><Footprints/>Em Rua, use “Ir até o apê” para seguir o percurso guiado. Arraste ou caminhe para assumir o controle. O portão e as portas se abrem ao se aproximar.</p>
           <p><MoveHorizontal/>Para andar, clique no piso, use WASD, as setas ou o controle de toque. Arraste para olhar.</p>
+          <p><EyeOff/>Use H para ocultar ou mostrar a interface. Para voltar, também dá para tocar no canto superior direito. O controle de caminhada continua no mesmo lugar.</p>
           <p><Gamepad2/>Em Jogar no apê, mire e use E ou clique para interagir. Use Shift para correr, C para agachar, Espaço para levantar, L para a luz do cômodo e Esc para sair. No celular, toque nos objetos.</p>
           <p><Hand/>Use Q para trocar a foto da TV, beber suco com a geladeira aberta ou descansar na cama. No Quarto 2, sente na cadeira e use E para abrir o MacBook. Esc volta ao apê.</p>
           <p><Ruler/>Com a régua ativa, marque duas superfícies para medir a distância em linha reta no modelo. Use Esc para sair.</p>

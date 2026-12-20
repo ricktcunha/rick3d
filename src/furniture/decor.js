@@ -16,10 +16,10 @@ export function plannedFinishes(m,lamps) {
   const stone=surface(0xfff9ec,{map:m.plaster.map,normalMap:m.plaster.normalMap,normalScale:new T.Vector2(.07,.07),roughness:.31})
   stone.userData.metres=[.7,.7]
   return {...m,stone,random,weave,wood:timber(0xe0ae7c),walnut:timber(0x966342),honey:timber(0xd59c60),
-    ivory:surface(0xeee7d9),sage:surface(0x708779),moss:surface(0x394f45),clay:surface(0xaf6546),
-    cream:fabric(0xfff7e7),linen:fabric(0xefe0ca),taupe:fabric(0xbfaa93),olive:fabric(0x7d8a6b),rust:fabric(0xbd6b46),
-    cloth:fabric(0x526659),dark:fabric(0x27282d),slate:fabric(0x546373),hat:fabric(0xe3c18d),
-    gold:surface(0xce995a,{metalness:.64,roughness:.35}),graphite:surface(0x373839),
+    ivory:surface(0xeee7d9),matte:surface(0x29292a,{roughness:.65}),clay:surface(0x94644f),
+    cream:fabric(0xfff7e7),linen:fabric(0xefe0ca),taupe:fabric(0xbfaa93),charcoal:fabric(0x403f40),rust:fabric(0x995e40),
+    cloth:fabric(0x575453),dark:fabric(0x27282d),slate:fabric(0x546373),hat:fabric(0xe3c18d),
+    gold:surface(0xbba58a,{metalness:.64,roughness:.42}),graphite:surface(0x373839),
     blue:surface(0x465a6c),green:surface(0x598048),red:surface(0xb34935),leather:surface(0x974d29),
     leaf:[0x416240,0x66804a,0x344e32].map(c=>surface(c,{side:T.DoubleSide})),
     black:surface(0x202123,{roughness:.42}),ink:surface(0x101317,{roughness:.22}),
@@ -129,8 +129,8 @@ export function curtains(p,m,x,z,angle,w,hem=.03) {
 
 export function art(p,m,x,y,z,w,h,style=0) {
   const map=canvasMap((c,n)=>{
-    const colors=[['#e5d5bc','#c2734d','#ae9569','#52665b','#223e39'],
-      ['#efe9d9','#d3a85b','#909d89','#be7455','#673f31'],
+    const colors=[['#e5d5bc','#a9694c','#ae9569','#716960','#282627'],
+      ['#efe9d9','#c3a57c','#938c82','#a77259','#403632'],
       ['#dfd3bc','#e6b95d','#817564','#506770','#25393e']][style]
     c.fillStyle=colors[0];c.fillRect(0,0,n,n)
     c.fillStyle=colors[1];c.beginPath()
@@ -180,7 +180,7 @@ export function plant(p,m,x,y,z,size,pot=m.ivory) {
 
 export function books(p,m,x,y,z,n=4) {
   for(let i=0;i<n;i++) {
-    const mat=[m.cream,m.sage,m.clay,m.ivory,m.walnut][i%5]
+    const mat=[m.cream,m.matte,m.clay,m.ivory,m.walnut][i%5]
     const h=.19+(i*17%9)*.009
     box(p,mat,x+.042*i,y+h/2,z,.04,h,.156,.002)
     box(p,m.gold,x+.042*i,y+h*.79,z+.079,.028,.006,.002)

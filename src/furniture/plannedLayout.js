@@ -11,7 +11,7 @@ export const plannedLayout=[
   item('diningLeft','Cadeira de jantar',2.5,7.72,.45,.49,2,'Assento estofado e encosto curvo'),
   item('diningRight','Cadeira de jantar',3.14,7.72,.45,.49,2,'Assento estofado e encosto curvo'),
   item('washer','Lava e seca',5.91,6.94,.60,.64,-1,'Abertura frontal sob a bancada, no lugar do tanque'),
-  item('sink','Gabinete da pia',5.915,7.815,1.115,.64,-1,'Cuba inox, portas verde-sálvia e aéreos em carvalho'),
+  item('sink','Gabinete da pia',5.915,7.815,1.115,.64,-1,'Cuba inox, bancada clara e armários em preto fosco'),
   item('cooker','Cooktop',5.915,8.716,.66,.64,-1,'Quatro zonas de aquecimento e depurador'),
   item('prep','Bancada de preparo',4.87,9.004,1.42,.62,2,'Forno embutido, gavetas e pequenos eletros sob a janela'),
   item('buffet','Balcão do café',3.355,9.105,1.56,.41,2,'Louças, cafeteira, prateleira e nichos para mantimentos'),

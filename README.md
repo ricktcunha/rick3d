@@ -13,6 +13,8 @@ No build, cada WebP de `public/materials` e `public/vistas` recebe uma versão n
 
 ## Como explorar
 
+- **Ocultar interface:** use o olho riscado ou **H** durante o passeio ou jogo. Para voltar, pressione **H** ou toque no canto superior direito, mesmo depois de o botão desaparecer. O controle de toque continua funcionando no mesmo lugar.
+
 - **Qualidade do 3D:** em Automática, o passeio usa uma imagem mais leve ao andar, girar a câmera ou trocar de vista, sem os reflexos do piso, da TV e do forno. Após uma pausa curta, a imagem recupera a nitidez e os reflexos em qualidade Alta ou Média, conforme o dispositivo. Salvar imagem usa a qualidade de repouso. Também é possível fixar um perfil manualmente.
 - **Jogar no apê:** entre pela fachada ou escolha primeiro um cômodo em **Apartamento**. A mobília aparece durante a partida. Use **WASD** ou setas para andar, **Shift** para correr e **C** para agachar ou ficar em pé. Mova o mouse para olhar (arraste se o navegador não capturar o cursor). No celular, use o controle de caminhada e arraste a vista.
 - **Interações:** mire de perto e use **E**, clique ou toque. Sente no sofá para ligar a TV, na cadeira para olhar a escrivaninha ou na cama. Use **Espaço** ou caminhe para levantar. Na cozinha, abra e feche a geladeira. No banheiro, olhe no espelho para ver um avatar ilustrativo que acompanha a câmera.

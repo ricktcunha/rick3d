@@ -34,6 +34,13 @@ nav button {border-radius:13px; padding:0 17px; gap:8px; height:39px; font-size:
 nav button svg {width:17px}
 nav button[aria-pressed=true],.day button[aria-pressed=true] {background:var(--green); color:var(--paper)}
 .tools {justify-self:end; padding:6px}
+.restore-ui.glass {position:absolute; top:max(var(--edge),env(safe-area-inset-top)); right:var(--edge); width:46px; height:46px; justify-content:center; opacity:0; animation:show-restore 3s}
+.restore-ui span {position:absolute; right:52px; white-space:nowrap; padding:8px 12px; background:var(--paper); border-radius:12px; font-size:13px}
+@keyframes show-restore {0%,80% {opacity:1}}
+.restore-ui.glass:focus-visible,.restore-ui.glass:active {opacity:1}
+@media(hover:hover) {.restore-ui.glass:hover {opacity:1}}
+main:has(.restore-ui) .stick {opacity:0}
+@media(max-width:400px) {header:has(.tools button:nth-child(6)) .brand img {display:none}}
 .icon {width:37px; height:37px; border-radius:12px}
 .tools .icon+.icon {margin-left:2px}
 .tools .icon[aria-pressed=true] {background:var(--green);color:var(--paper)}
@@ -111,6 +118,7 @@ input[type=range]::-webkit-slider-thumb {appearance:none; width:14px; height:14p
 .play-controls button {height:34px}
 .play-controls button[aria-pressed=true] {color:#ffdf92}
 .play-controls button svg,.play-action svg,.touch-hint {display:none}
+.play-controls .icon svg {display:block}
 .playing .stick {bottom:max(35px,env(safe-area-inset-bottom)); color:var(--green)}
 @media(max-width:760px) {
   .gallery-actions:has(.play-entry) .tip,.play-controls>span {display:none}

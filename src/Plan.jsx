@@ -15,13 +15,14 @@ function Furniture({planned,reuse}) {
   return <g stroke="#736852" strokeWidth=".016" fill="#dac6aa">
     {(planned?mixedLayout(reuse):layout).map(({id,x,z,w,d,turn,name})=>{
       const designed=planned&&!reuse.includes(id)
+      const black=designed&&['sink','cooker','prep','buffet','wardrobe','library','rack','vanity'].includes(id)
       const a=-w/2,b=-d/2
       const circle=['coat','fan','ball','chair','side'].includes(id)
       return <g key={id} transform={`translate(${x} ${z}) rotate(${-90*turn})`}>
         <title>{name}</title>
-        {circle?<circle r={w/2} fill="#acb7ac"/>:
+        {circle?<circle r={w/2} fill={designed?'#a79a88':'#acb7ac'}/>:
           <rect x={a} y={b} width={w} height={d} rx={designed&&id==='table'?'.22':'.046'}
-            fill={id==='rug'?'#ede5d9':id==='sofa'||id==='bench'?'#89948f':id==='screen'?'#476360':undefined}/>}
+            fill={black?'#403f40':id==='rug'?'#ede5d9':id==='sofa'||id==='bench'?(designed?'#cbbda9':'#89948f'):id==='screen'?'#476360':undefined}/>}
         {id==='bed'&&<>
           <rect x={a+.04} y={b+.05} width={w-.08} height=".39" rx=".07" fill="#fffefa"/>
           <path d={`M${a} -.35h${w}M${a} .51h${w}`}/>

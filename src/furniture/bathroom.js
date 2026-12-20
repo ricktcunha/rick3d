@@ -65,7 +65,7 @@ export function bathroom(p,m,planned=false) {
   tag(box(sink,m.enamel,.163,.879,.108,.092,.104,.067,.012),'brush')
   for(const s of [-1,1])tag(box(sink,s>0?m.blue:m.green,.16+s*.028,1,.11,.009,.165,.008),'brush')
   tag(oval(p,m.enamel,toilet.x+.233,.408,toilet.z+toilet.d/2,.459,.043,.35),'seat')
-  const towel=surface(planned?0x72846b:0x30666a,{roughness:1,bumpMap:m.cloth.map,bumpScale:.002})
+  const towel=surface(planned?0x514f4d:0x30666a,{roughness:1,bumpMap:m.cloth.map,bumpScale:.002})
   tag(box(p,m.chrome,.078,1.643,1.221,.136,.024,.365,.009),'bar')
   for(let i=0;i<9;i++)tag(box(p,towel,.091+.013*Math.cos(i*2),1.289,1.095+.032*i,.03,.725+.018*Math.sin(i),.046,.014),'towel')
   tag(box(p,planned?m.linen:m.slate,.477,-.016,1.961,.476,.008,.638),'bathmat')

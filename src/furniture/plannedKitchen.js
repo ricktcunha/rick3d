@@ -7,17 +7,17 @@ import { cushion, disk, oval, ring, shade, sheet, tube } from './parts.js'
 import { art, pendant, plant } from './decor.js'
 import { part, tag } from './product.js'
 
-function cabinets(p,m,x,y,z,w,h,d,n,mat,drawers=1) {
+function cabinets(p,m,x,y,z,w,h,d,n,drawers=1) {
   // Fundo recuado e laterais deixam o volume interno livre para cuba e sifão.
-  box(p,m.moss,x,y,z-d/2+.012,w,h,.024)
+  box(p,m.black,x,y,z-d/2+.012,w,h,.024)
   for(const s of [-1,1]) {
-    box(p,m.moss,x+s*(w/2-.009),y,z-.015,.018,h,d-.03)
-    if(s<0 || y>1)box(p,m.moss,x,y+s*(h/2-.01),z-.015,w,.02,d-.03)
+    box(p,m.black,x+s*(w/2-.009),y,z-.015,.018,h,d-.03)
+    if(s<0 || y>1)box(p,m.black,x,y+s*(h/2-.01),z-.015,w,.02,d-.03)
   }
   const front=z+d/2
   for(let i=0;i<n;i++)for(let j=0;j<drawers;j++) {
     const a=x+w*((i+.5)/n-.5),b=y+h*((j+.5)/drawers-.5)
-    box(p,mat,a,b,front-.014,w/n-.006,h/drawers-.006,.028,.003)
+    box(p,m.matte,a,b,front-.014,w/n-.006,h/drawers-.006,.028,.003)
     if(drawers>1) box(p,m.gold,a,b+h/drawers/2-.034,front+.009,.163,.01,.019,.003)
     else box(p,m.gold,a+(i%2?-1:1)*(w/n/2-.034),y+(y>1?-1:1)*(h/2-.134),front+.009,.009,.17,.018,.003)
   }
@@ -43,19 +43,19 @@ function washer(p,m,{w,d}) {
   oval(p,glass,0,.406,.328,.335,.335,.055)
   box(p,m.iron,.208,.408,.332,.018,.096,.022,.008)
   tag(box(p,m.stone,0,.884,-.01,.63,.037,.676,.004),'washerTop')
-  for(let i=0;i<3;i++) tag(cushion(p,i===1?m.sage:m.cream,.034,.932+i*.054,-.08,.336,.062,.269,.24),'cloth')
+  for(let i=0;i<3;i++) tag(cushion(p,i===1?m.charcoal:m.cream,.034,.932+i*.054,-.08,.336,.062,.269,.24),'cloth')
 }
 function sink(p,m,{w}) {
   countertop(part(p.parent,'stone'),{...m,granite:m.stone},{...counter,x:5.576,w:.674,z:7.2575,d:w})
-  cabinets(p,m,0,.485,0,w,.748,.608,2,m.sage)
-  box(p,m.moss,0,.061,-.022,w,.122,.52)
+  cabinets(p,m,0,.485,0,w,.748,.608,2)
+  box(p,m.black,0,.061,-.022,w,.122,.52)
   const board=part(p,'board',.433,.898,-.203)
   board.rotation.x=-.17
   box(board,m.wood,0,.147,0,.204,.3,.018,.009)
   box(board,m.wood,0,.333,0,.047,.122,.018,.009)
   const soap=part(p,'soap')
   for(const x of [.331,.441]) {
-    cylinder(soap,x>.4?m.moss:m.ivory,x,.986,.025,.042,.185)
+    cylinder(soap,x>.4?m.matte:m.ivory,x,.986,.025,.042,.185)
     cylinder(soap,m.gold,x,1.093,.025,.016,.038)
     box(soap,m.gold,x-.019,1.118,.025,.056,.01,.01)
   }
@@ -64,9 +64,9 @@ function sink(p,m,{w}) {
 function cooker(root,m,{w}) {
   let p=part(root,'cooker')
   const base=part(p,'base')
-  box(base,m.moss,0,.48,-.012,w,.766,.59)
-  box(base,m.sage,0,.48,.295,w-.008,.759,.024,.003)
-  box(base,m.moss,0,.055,-.032,w,.11,.5)
+  box(base,m.black,0,.48,-.012,w,.766,.59)
+  box(base,m.matte,0,.48,.295,w-.008,.759,.024,.003)
+  box(base,m.black,0,.055,-.032,w,.11,.5)
   tag(box(p,m.stone,0,.884,0,w,.037,.675,.004),'cookTop')
   box(p,m.ink,0,.91,0,.581,.017,.518,.006)
   for(const x of [-.142,.142]) for(const z of [-.123,.101]) {
@@ -85,13 +85,13 @@ function cooker(root,m,{w}) {
 function prep(p,m,{w,d}) {
   // O forno abre na direção da circulação, afastado do canto da bancada em L.
   const gap=.61, drawers=(w-gap)/2
-  for(const s of [-1,1]) cabinets(part(p,'drawers'),m,s*(gap+drawers)/2,.49,0,drawers,.768,d-.036,1,m.sage,3)
+  for(const s of [-1,1]) cabinets(part(p,'drawers'),m,s*(gap+drawers)/2,.49,0,drawers,.768,d-.036,1,3)
   const frame=part(p,'ovenCase'),appliance=part(p,'oven')
-  box(frame,m.moss,0,.49,-.048,gap,.768,.486)
+  box(frame,m.black,0,.49,-.048,gap,.768,.486)
   oven(group(appliance,0,.02,.017),m,.603)
   box(appliance,m.black,0,.801,.279,.601,.137,.025,.005)
   for(const x of [-.215,.215])disk(appliance,m.steel,x,.807,.312,.032,.041)
-  box(frame,m.moss,0,.056,-.032,w,.112,d-.115)
+  box(frame,m.black,0,.056,-.032,w,.112,d-.115)
   box(p,m.stone,0,.89,0,w+.012,.04,d,.005)
   const tools=part(p,'jars',0,.91,.008)
   airFryer(part(tools,'air'),m)
@@ -102,8 +102,8 @@ function prep(p,m,{w,d}) {
   }
 }
 function buffet(p,m,{w,d}) {
-  cabinets(p,m,0,.493,0,w,.76,d-.025,3,m.wood)
-  box(p,m.walnut,0,.059,-.02,w-.054,.118,d-.079)
+  cabinets(p,m,0,.493,0,w,.76,d-.025,3)
+  box(p,m.black,0,.059,-.02,w-.054,.118,d-.079)
   tag(box(p,m.stone,0,.892,0,w,.04,d,.005),'coffeeTop')
   const coffee=part(p,'coffee',.411,.913,0)
   box(coffee,m.ink,0,.174,-.051,.264,.346,.211,.028)
@@ -127,7 +127,7 @@ function buffet(p,m,{w,d}) {
   const mugs=part(p,'mugs')
   for(let i=0;i<4;i++) {
     const x=.103+i*.15
-    cylinder(mugs,i%2?m.sage:m.ivory,x,1.675,-.084,.05,.11,.041)
+    cylinder(mugs,i%2?m.matte:m.ivory,x,1.675,-.084,.05,.11,.041)
     ring(mugs,m.wood,x+.05,1.68,-.084,.032,.006)
   }
 }
@@ -153,9 +153,9 @@ function table(root,m,{w,d}) {
     const x=side*.32
     tag(cylinder(setting,m.linen,x,.769,.101,.171,.006),'mat')
     tag(cylinder(setting,m.ivory,x,.781,.101,.127,.019,.087),'plate')
-    tag(cylinder(setting,m.sage,x,.794,.101,.09,.013,.064),'dessert')
+    tag(cylinder(setting,m.matte,x,.794,.101,.09,.013,.064),'dessert')
     for(const s of [-1,1]) tag(box(setting,m.gold,x+s*.144,.777,.107,.009,.007,.16,.003),'cutlery')
-    tag(cylinder(setting,m.moss,x+.094,.827,-.103,.039,.121,.033),'glass')
+    tag(cylinder(setting,m.graphite,x+.094,.827,-.103,.039,.121,.033),'glass')
   }
   plant(part(setting,'tablePlant'),m,0,.767,-.075,.422,m.clay)
   pendant(part(root,'pendant-cozinha'),m,0,1.66,0,.205,'cozinha')
@@ -168,20 +168,20 @@ function diningChair(p,m) {
   cushion(p,m.linen,0,.452,.012,.445,.092,.445,.4)
   for(const s of [-1,1])tube(p,m.walnut,.017,[s*.183,.413,-.125],[s*.186,.73,-.166])
   const curve=(u,v)=>[(u-.5)*.427,.633+v*.207,-.211+.317*(u-.5)**2-.036*v]
-  sheet(p,m.olive,24,8,curve)
+  sheet(p,m.charcoal,24,8,curve)
   for(const v of [0,1])tube(p,m.walnut,.014,...Array.from({length:9},(_,i)=>curve(i/8,v)))
 }
 function builtInFridge(p,m,item) {
   fridge(part(p,'fridge'),m,item)
-  for(const s of [-1,1])box(p,m.wood,s*.378,1.327,-.063,.026,2.65,.662)
-  cabinets(p,m,0,2.252,-.076,.732,.793,.631,2,m.wood)
+  for(const s of [-1,1])box(p,m.matte,s*.378,1.327,-.063,.026,2.65,.662)
+  cabinets(p,m,0,2.252,-.076,.732,.793,.631,2)
 }
 
 export function kitchenWall(p,m) {
   const g=part(p,'shelves',6.241,0,6.63)
   g.rotation.y=-Math.PI/2
-  cabinets(part(g,'upper'),m,.872,2.079,.178,1.725,1.082,.344,4,m.wood)
-  cabinets(part(g,'hoodCase'),m,2.076,2.17,.178,.666,.9,.344,2,m.wood)
+  cabinets(part(g,'upper'),m,.872,2.079,.178,1.725,1.082,.344,4)
+  cabinets(part(g,'hoodCase'),m,2.076,2.17,.178,.666,.9,.344,2)
   tag(box(g,m.lights.cozinha,.865,1.527,.308,1.645,.018,.025),'strip-cozinha')
   box(g,m.walnut,2.549,1.42,.343,.262,2.36,.319)
   for(const y of [.941,1.311,1.684,2.05,2.421]) box(g,m.wood,2.549,y,.525,.261,.022,.22)
